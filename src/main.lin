@@ -1,3 +1,4 @@
+import std.os
 import std.strings
 import src.validation
 import src.windows
@@ -6,7 +7,7 @@ import src.graphics as gfx
 import src.platform
 
 pub fun Main() -> I64 {
-	let args = platform.Args()
+	let args = os.Args()
 	let dev = gfx.OpenDevice()
 	defer dev.Dispose()
 	if !dev.Ready() { return 2 }

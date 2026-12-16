@@ -124,7 +124,7 @@ def Scene {
 		self.Left(if weak.Len() == 0 { "先从定位键热身" } else { "建议下次练习" }, 635.0, 674.0, 23, WHITE, 700)
 		var letters = ""
 		for key in weak {
-			letters = letters + model.KeyName(key) + "   "
+			letters += model.KeyName(key) + "   "
 		}
 		self.Left(if weak.Len() == 0 { "F   J" } else { letters }, 635.0, 725.0, 25, GOLD, 700)
 		self.Button(Box(1193.0, 665.0, 274.0, 65.0), client.WEAK, "专项练习", true)

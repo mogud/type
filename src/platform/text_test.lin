@@ -1,5 +1,6 @@
 @file:When(BuildTarget.IS_TEST)
 
+import std.fs
 import std.testing
 
 @Test
@@ -12,5 +13,11 @@ fun UnicodePaths(t: ^testing.Test) {
 		t.Equal(Wide(name, buffer.AsPtr(), 3), 0 as I32)
 		t.Equal(Utf8(buffer.AsPtr()), "")
 	}
-	t.Assert(Args()[0].Len() > 0)
+	let path = t.TempDir() + "/星际 🚀 练习.txt"
+	t.Assert(Save(path, "你好"))
+	t.Assert(fs.Exists(path))
+	t.Equal(fs.ReadText(path), "你好")
+	t.Assert(fs.WriteText(path, "海蓝星"))
+	t.Equal(Read(path, 32), "海蓝星")
+	t.Equal(Read(path, 4), "")
 }

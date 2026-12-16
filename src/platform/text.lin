@@ -1,4 +1,4 @@
-//! Windows 的命令行和路径使用 UTF-16。只在这一层转换为 Lin String。
+//! 在 Win32 窗口、输入法和文件接口处转换 UTF-16 与 Lin String。
 @file:Unsafe
 
 import std.ffi
@@ -20,18 +20,6 @@ internal fun Wide(str: String, dst: *U16, capacity: I64) -> I32 {
 @Extern("WideCharToMultiByte", lib: "kernel32")
 fun toUtf8(page: U32, flags: U32, src: *U16, length: I32, dst: *U8, capacity: I32, replacement: I64, loss: I64) -> I32
 
-@Extern("GetModuleFileNameW", lib: "kernel32")
-fun moduleName(module: I64, dst: *U16, size: U32) -> U32
-
-@Extern("GetCommandLineW", lib: "kernel32")
-fun commandLine() -> *U16
-
-@Extern("CommandLineToArgvW", lib: "shell32")
-fun splitArgs(line: *U16, argc: *I32) -> *I64
-
-@Extern("LocalFree", lib: "kernel32")
-fun freeArgs(argv: *I64) -> I64
-
 internal fun Utf8(src: *U16) -> String {
 	let size = toUtf8(65001, 0, src, -1, 0 as *U8, 0, 0, 0)
 	if size <= 1 { return "" }
@@ -41,29 +29,4 @@ internal fun Utf8(src: *U16) -> String {
 	let out = memory as *U8
 	if toUtf8(65001, 0, src, -1, out, size, 0, 0) != size { return "" }
 	ffi.StringFromBytes(out, size as I64 - 1)
-}
-
-// 不依赖启动目录或 PATH 中的相对命令名。
-fun Executable() -> String {
-	let memory = ffi.AllocBytes(65536)
-	if memory as I64 == 0 { return "" }
-	defer ffi.Free(memory)
-	let path = memory as *U16
-	let size = moduleName(0, path, 32768)
-	if size == 0 || size >= 32768 { return "" }
-	Utf8(path)
-}
-
-internal fun Args() -> List[String] {
-	let args: List[String] = [Executable()]
-	var count: I32 = 0
-	let argv = splitArgs(commandLine(), &count)
-	if argv as I64 == 0 { return args }
-	defer {
-		_ = freeArgs(argv)
-	}
-	for i in 1..count as I64 {
-		args.Push(Utf8(argv[i] as *U16))
-	}
-	args
 }

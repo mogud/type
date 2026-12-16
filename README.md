@@ -53,7 +53,7 @@
 
 ## 从源码运行
 
-使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.9.1 官方发行版](https://github.com/mogud/lin/releases/tag/0.9.1)，安装到项目内的 `.lin/`，不改系统 PATH。
+使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.10.0 官方发行版](https://github.com/mogud/lin/releases/tag/0.10.0)，安装到项目内的 `.lin/`，不改系统 PATH。
 
 ```powershell
 just setup
@@ -69,7 +69,7 @@ just run
 | `just soak 54000` | 多场景压力测试，包含绘图资源重建 |
 | `just preview` | 将 19 个实际渲染状态导出到 `.lin/tmp/`，数据为演示样本 |
 | `just package` | 验证后生成有图标和版本资源的 GUI 程序，再次测试分发副本，打包至 `dist/` |
-| `just fmt` | 格式化源码，跳过包含资源嵌入声明的文件 |
+| `just fmt` | 格式化全部 Lin 源码，包括 `@Embed` 声明 |
 
 开发版可执行文件为 `.lin/bin/TypeQuest.exe`。还可以运行 `./.lin/bin/TypeQuest.exe --preview .lin/tmp/frames motion` 录制固定演示。该命令写入约 650 MB 的 PNG 序列和 `sound.pcm`，帧率为 30 fps，音频为 22050 Hz 单声道有符号 16 位小端 PCM。
 
@@ -85,4 +85,4 @@ just run
 | [store](src/store/) | 版本化存档、边界校验、同目录临时文件替换 |
 | [validation](src/validation/) 和 [tools](tools/) | 可重复的画面回放、Lin 编写的 Windows 资源打包工具 |
 
-Windows 绘制、消息和路径封装沿用并调整了此前 Lin 示例工程中的实现。构建不依赖其他项目目录。使用官方编译器时复现的问题与本项目的处理方式见 [Lin 0.9.1 使用记录](docs/lin-issues.md)。
+Windows 绘制、消息和路径封装沿用并调整了此前 Lin 示例工程中的实现。构建不依赖其他项目目录。使用官方编译器时复现的问题与本项目的处理方式见 [Lin 0.10.0 使用记录](docs/lin-issues.md)。
