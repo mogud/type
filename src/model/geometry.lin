@@ -1,0 +1,43 @@
+//! 所有布局、绘制和命中检测共用逻辑像素。
+
+internal struct Box {
+	internal x: F64
+	internal y: F64
+	internal w: F64
+	internal h: F64
+}
+
+internal fun Rect(x: F64, y: F64, w: F64, h: F64) -> Box {
+	Box{
+		x: x
+		y: y
+		w: w
+		h: h
+	}
+}
+
+def Box {
+	internal fun Contains(self, x: F64, y: F64) -> Bool {
+		x >= self.x && x < self.x + self.w && y >= self.y && y < self.y + self.h
+	}
+
+	internal fun Inset(self, d: F64) -> Box {
+		Rect(self.x + d, self.y + d, self.w - d * 2.0, self.h - d * 2.0)
+	}
+
+	internal fun Cx(self) -> F64 {
+		self.x + self.w * 0.5
+	}
+
+	internal fun Cy(self) -> F64 {
+		self.y + self.h * 0.5
+	}
+
+	internal fun Right(self) -> F64 {
+		self.x + self.w
+	}
+
+	internal fun Bottom(self) -> F64 {
+		self.y + self.h
+	}
+}

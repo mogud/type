@@ -1,0 +1,137 @@
+//! Win32 消息、窗口和绘制接口。保留原生标题栏和窗口缩放行为。
+
+const WM_DESTROY: U32 = 0x0002
+const WM_SIZE: U32 = 0x0005
+const WM_KILLFOCUS: U32 = 0x0008
+const WM_PAINT: U32 = 0x000f
+const WM_ERASEBKGND: U32 = 0x0014
+const WM_SETCURSOR: U32 = 0x0020
+const WM_GETMINMAXINFO: U32 = 0x0024
+const WM_KEYDOWN: U32 = 0x0100
+const WM_CHAR: U32 = 0x0102
+const WM_IME_STARTCOMPOSITION: U32 = 0x010d
+const WM_IME_ENDCOMPOSITION: U32 = 0x010e
+const WM_IME_COMPOSITION: U32 = 0x010f
+const WM_IME_CHAR: U32 = 0x0286
+const WM_CLOSE: U32 = 0x0010
+const WM_DROPFILES: U32 = 0x0233
+const WM_TIMER: U32 = 0x0113
+const WM_MOUSEMOVE: U32 = 0x0200
+const WM_LBUTTONDOWN: U32 = 0x0201
+const WM_LBUTTONUP: U32 = 0x0202
+const WM_RBUTTONDOWN: U32 = 0x0204
+const WM_CAPTURECHANGED: U32 = 0x0215
+const WM_MOUSELEAVE: U32 = 0x02a3
+const WM_DPICHANGED: U32 = 0x02e0
+
+const HTCLIENT: I64 = 1
+
+@Extern("GetModuleHandleW", lib: "kernel32")
+fun moduleHandle(name: I64) -> I64
+
+@Extern("GetConsoleProcessList", lib: "kernel32")
+fun consoleProcesses(buffer: *U32, count: U32) -> U32
+
+@Extern("FreeConsole", lib: "kernel32")
+fun freeConsole() -> I32
+
+@Extern("GetLastError", lib: "kernel32")
+fun lastError() -> U32
+
+@Extern("RegisterClassW", lib: "user32")
+fun registerClass(info: *WindowClass) -> U16
+
+@Extern("CreateWindowExW", lib: "user32")
+fun createWindow(ex: I32, name: *U16, title: *U16, style: U32, x: I32, y: I32, w: I32, h: I32, parent: I64, menu: I64, instance: I64, param: I64) -> I64
+
+@Extern("DefWindowProcW", lib: "user32")
+fun defaultProc(hwnd: I64, msg: U32, wp: I64, lp: I64) -> I64
+
+@Extern("DestroyWindow", lib: "user32")
+fun destroyWindow(hwnd: I64) -> I32
+
+@Extern("ShowWindow", lib: "user32")
+fun showWindow(hwnd: I64, cmd: I32) -> I32
+
+@Extern("GetMessageW", lib: "user32")
+fun getMessage(msg: *I64, hwnd: I64, first: U32, last: U32) -> I32
+
+@Extern("TranslateMessage", lib: "user32")
+fun translateMessage(msg: *I64) -> I32
+
+@Extern("DispatchMessageW", lib: "user32")
+fun dispatchMessage(msg: *I64) -> I64
+
+@Extern("PostQuitMessage", lib: "user32")
+fun postQuit(code: I32)
+
+@Extern("LoadIconW", lib: "user32")
+fun loadIcon(instance: I64, id: I64) -> I64
+
+@Extern("LoadCursorW", lib: "user32")
+fun loadCursor(instance: I64, name: I64) -> I64
+
+@Extern("SetCursor", lib: "user32")
+fun setCursor(cursor: I64) -> I64
+
+@Extern("IsIconic", lib: "user32")
+fun isIconic(hwnd: I64) -> I32
+
+@Extern("SystemParametersInfoW", lib: "user32")
+fun systemParameters(action: U32, param: U32, data: *I32, flags: U32) -> I32
+
+@Extern("SetProcessDpiAwarenessContext", lib: "user32")
+fun setAwareness(context: I64) -> I32
+
+@Extern("GetDpiForSystem", lib: "user32")
+fun systemDpi() -> U32
+
+@Extern("SetWindowPos", lib: "user32")
+fun positionWindow(hwnd: I64, after: I64, x: I32, y: I32, w: I32, h: I32, flags: U32) -> I32
+
+@Extern("GetClientRect", lib: "user32")
+fun clientRect(hwnd: I64, bounds: *I32) -> I32
+
+@Extern("BeginPaint", lib: "user32")
+fun beginPaint(hwnd: I64, info: *I64) -> I64
+
+@Extern("EndPaint", lib: "user32")
+fun endPaint(hwnd: I64, info: *I64) -> I32
+
+@Extern("InvalidateRect", lib: "user32")
+fun invalidate(hwnd: I64, rect: I64, erase: I32) -> I32
+
+@Extern("SetTimer", lib: "user32")
+fun setTimer(hwnd: I64, id: I64, millis: U32, cb: I64) -> I64
+
+@Extern("KillTimer", lib: "user32")
+fun killTimer(hwnd: I64, id: I64) -> I32
+
+@Extern("TrackMouseEvent", lib: "user32")
+fun trackMouse(info: *I64) -> I32
+
+@Extern("SetCapture", lib: "user32")
+fun capture(hwnd: I64) -> I64
+
+@Extern("ReleaseCapture", lib: "user32")
+fun releaseCapture() -> I32
+
+@Extern("DwmSetWindowAttribute", lib: "dwmapi")
+fun dwmSet(hwnd: I64, attribute: U32, value: *I32, length: U32) -> I32
+
+@Extern("AdjustWindowRectExForDpi", lib: "user32")
+fun adjustRect(rect: *I32, style: U32, menu: I32, extra: U32, dpi: U32) -> I32
+
+@ReprC
+struct WindowClass {
+	style: U32 = 3
+	proc: I64
+	classExtra: I32 = 0
+	windowExtra: I32 = 0
+	instance: I64
+	icon: I64 = 0
+	cursor: I64
+	background: I64 = 0
+	menu: I64 = 0
+	name: *U16
+}

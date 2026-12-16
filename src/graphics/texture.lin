@@ -1,0 +1,45 @@
+//! PNG 嵌入在只读数据段，使用 WIC 从内存解码成 Direct2D 所需的预乘 BGRA。
+@file:Unsafe
+
+import std.ffi
+
+@Extern("SHCreateMemStream", lib: "shlwapi")
+fun memoryStream(data: *U8, length: U32) -> I64
+
+def Canvas {
+	internal fun Decode(self, bytes: String) -> Tile {
+		if !self.Valid() || bytes.Len() == 0 { return EmptyTile() }
+		var stream: I64 = 0
+		pin (bytes) {
+			stream = memoryStream(bytes.AsPtr(), bytes.Len() as U32)
+		}
+		if stream == 0 { return EmptyTile() }
+		defer Release(stream)
+		let cls: Array[U32, 4] = [0xcacaf262, 0x46159370, 0x559f3ba1, 0x0a4cda39]
+		let iid: Array[U32, 4] = [0xec5ec8a9, 0x4314c395, 0xd754779c, 0x70ff35a9]
+		let bgra: Array[U32, 4] = [0x6fddc324, 0x4bfe4e03, 0x773d85b1, 0x10c98d76]
+		var wic: I64 = 0
+		if comNew(cls.AsPtr(), 0, 1, iid.AsPtr(), &wic) < 0 { return EmptyTile() }
+		defer Release(wic)
+		var decoder: I64 = 0
+		let decode = Method(wic, 4) as ffi.CFunc[(I64, I64, I64, U32, *I64) -> I32]
+		if decode.Call(wic, stream, 0, 0, &decoder) < 0 { return EmptyTile() }
+		defer Release(decoder)
+		var frame: I64 = 0
+		let getFrame = Method(decoder, 13) as ffi.CFunc[(I64, U32, *I64) -> I32]
+		if getFrame.Call(decoder, 0, &frame) < 0 { return EmptyTile() }
+		defer Release(frame)
+		var converter: I64 = 0
+		let create = Method(wic, 10) as ffi.CFunc[(I64, *I64) -> I32]
+		if create.Call(wic, &converter) < 0 { return EmptyTile() }
+		defer Release(converter)
+		let initialize = Method(converter, 8) as ffi.CFunc[(I64, I64, *U32, U32, I64, F64, U32) -> I32]
+		if initialize.Call(converter, frame, bgra.AsPtr(), 0, 0, 0.0, 0) < 0 {
+			return EmptyTile()
+		}
+		var bitmap: I64 = 0
+		let upload = Method(self.rt, 5) as ffi.CFunc[(I64, I64, I64, *I64) -> I32]
+		if upload.Call(self.rt, converter, 0, &bitmap) < 0 { return EmptyTile() }
+		Tile{ handle: bitmap }
+	}
+}

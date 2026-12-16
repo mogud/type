@@ -1,0 +1,51 @@
+//! 隐藏窗口压力测试。使用逻辑时间，不读写档案，不向系统发送输入。
+@file:Unsafe
+
+import src.client
+import std.time
+
+fun Stress(hwnd: I64, h: ^Host, frames: I64) -> I64 {
+	let s = h.s
+	if positionWindow(hwnd, 0, 0, 0, 1120, 689, 0x16) == 0 { return 84 }
+	let start = time.NowNanos()
+	for i in 0..frames {
+		if i % 120 == 0 {
+			let j = i / 120 % 12
+			if j == 0 {
+				client.Page(s, client.HOME)
+			} else if j == 1 {
+				client.Page(s, client.MAP)
+			} else if j == 2 {
+				client.Page(s, client.GAMES)
+			} else if j == 3 {
+				client.Page(s, client.REPORT)
+			} else if j == 4 {
+				client.Page(s, client.SETTINGS)
+			} else if j < 8 {
+				client.Act(s, client.MINI + j - 4)
+			} else if j == 8 {
+				client.Act(s, client.LEVEL + 14)
+			} else if j == 9 {
+				client.Act(s, client.LEVEL + 26)
+			} else if j == 10 {
+				client.Act(s, client.LEVEL + 22)
+			} else {
+				client.Act(s, client.LEVEL + 32)
+			}
+		}
+		client.Advance(s, 17)
+		if s.page == client.PLAY && i % 6 == 0 {
+			let ch = if i % 114 == 0 { "x" } else { s.round.Next() }
+			SendText(hwnd, ch)
+		}
+		if i > 0 && i % 3000 == 0 {
+			DropTarget(h)
+		}
+		if !Paint(hwnd, h) { return 85 }
+		if (i + 1) % 600 == 0 || i + 1 == frames {
+			let ms = (time.NowNanos() - start) / 1000000
+			Println("frames " + I64ToString(i + 1) + " in " + I64ToString(ms) + " ms")
+		}
+	}
+	0
+}

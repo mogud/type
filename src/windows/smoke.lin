@@ -1,0 +1,241 @@
+//! 在自己的隐藏 HWND 上发送窗口消息。使用本次测试新建的临时档案目录，不触碰真实学习记录。
+@file:Unsafe
+
+import std.time
+import src.client
+import src.model
+import src.platform
+import src.practice
+import src.store
+import src.course
+
+@Extern("GetTempPathW", lib: "kernel32")
+fun tempPath(capacity: U32, path: *U16) -> U32
+
+@Extern("CreateDirectoryW", lib: "kernel32")
+fun makeTestDir(path: *U16, sec: I64) -> I32
+
+@Extern("RemoveDirectoryW", lib: "kernel32")
+fun discardTestDir(path: *U16) -> I32
+
+@Extern("DeleteFileW", lib: "kernel32")
+fun discardTestFile(path: *U16) -> I32
+
+fun Sandbox() -> String {
+	var path: Array[U16, 1024] = Array.Zero()
+	let n = tempPath(1024, path.AsPtr())
+	if n == 0 || n >= 1024 { return "" }
+	let root = platform.Utf8(path.AsPtr()) + "TypeQuest-星际 🚀-" + I64ToString(time.NowNanos())
+	if platform.Wide(root, path.AsPtr(), 1024) == 0 || makeTestDir(path.AsPtr(), 0) == 0 {
+		return ""
+	}
+	root
+}
+
+fun CleanSandbox(root: String) {
+	if root == "" { return }
+	let names: List[String] = ["active", "pilot-1.tq", "pilot-2.tq", "pilot-3.tq", "练习 🚀.txt"]
+	var path: Array[U16, 2048] = Array.Zero()
+	for name in names {
+		if platform.Wide(root + "/" + name, path.AsPtr(), 2048) > 0 {
+			_ = discardTestFile(path.AsPtr())
+		}
+	}
+	if platform.Wide(root, path.AsPtr(), 2048) > 0 {
+		_ = discardTestDir(path.AsPtr())
+	}
+}
+
+fun Click(hwnd: I64, h: ^Host, action: I64) -> Bool {
+	if !Paint(hwnd, h) { return false }
+	let f = client.Fit(h.width, h.height)
+	for target in h.s.targets {
+		if target.action == action {
+			let x = (target.area.Cx() * f.scale + f.x + 0.5) as I64
+			let y = (target.area.Cy() * f.scale + f.y + 0.5) as I64
+			let pos = y << 16 | x
+			_ = WindowProc(hwnd, WM_MOUSEMOVE, 0, pos)
+			_ = WindowProc(hwnd, WM_LBUTTONDOWN, 0, pos)
+			_ = WindowProc(hwnd, WM_LBUTTONUP, 0, pos)
+			return true
+		}
+	}
+	false
+}
+
+fun SendText(hwnd: I64, text: String) {
+	var buffer: Array[U16, 256] = Array.Zero()
+	let n = platform.Wide(text, buffer.AsPtr(), 256)
+	for i in 0..n as I64 {
+		_ = WindowProc(hwnd, WM_CHAR, buffer[i] as I64, 0)
+	}
+}
+
+fun SendKey(hwnd: I64, key: I64) {
+	_ = WindowProc(hwnd, WM_KEYDOWN, key, 0)
+}
+
+fun CourseTest(hwnd: I64, h: ^Host) -> I64 {
+	let s = h.s
+	if !Click(hwnd, h, client.START) || s.page != client.PLAY || !h.ascii {
+		return 41
+	}
+	SendText(hwnd, "f")
+	if s.round.index != 1 { return 42 }
+	_ = WindowProc(hwnd, WM_CHAR, 106, 0x40000001)
+	if s.round.index != 1 { return 43 }
+	client.Advance(s, 321)
+	if !Click(hwnd, h, client.HELP) || s.page != client.GUIDE { return 86 }
+	SendText(hwnd, "n")
+	client.Advance(s, 3000)
+	if s.focus != model.KeyIndex("n") || s.round.wrong != 0 || s.round.elapsed != 321 {
+		return 87
+	}
+	if !Click(hwnd, h, client.BACK) || s.page != client.PLAY || s.round.index != 1 {
+		return 88
+	}
+	_ = WindowProc(hwnd, WM_KILLFOCUS, 0, 0)
+	client.Advance(s, 4000)
+	if s.page != client.PAUSE || s.round.elapsed != 321 || h.ascii { return 44 }
+	if !Click(hwnd, h, client.RESUME) || !h.ascii { return 45 }
+	if !Click(hwnd, h, client.HOLD) || !Click(hwnd, h, client.LEAVE) { return 46 }
+	if s.page != client.HOME || !Click(hwnd, h, client.PAGE + client.MAP) {
+		return 47
+	}
+	var count = 0
+	for i in 0..course.LEVELS {
+		if i == 0 {
+			if !Click(hwnd, h, client.WORLD) || !Click(hwnd, h, client.LEVEL) { return 48 }
+		} else {
+			SendKey(hwnd, 13)
+		}
+		let r = s.round
+		if s.page != client.PLAY || r.lesson.id != i || !Paint(hwnd, h) { return 49 }
+		for card in r.lesson.cards {
+			if card.ime == h.ascii || card.text != r.Current().text { return 50 }
+			for ch in card.chars {
+				client.Advance(s, 320)
+				SendText(hwnd, ch)
+				count += 1
+			}
+		}
+		if r.wrong != 0 || r.count != r.length || s.page != client.RESULT || s.profile.levels[i] != 3 {
+			return 51
+		}
+	}
+	if s.profile.rounds != 36 || s.profile.stars != 612 { return 52 }
+	if !Click(hwnd, h, client.FORWARD) || s.page != client.MAP { return 53 }
+	if !Click(hwnd, h, client.BACK) || s.page != client.HOME { return 54 }
+	Println("36 courses, " + I64ToString(count) + " characters: OK")
+	0
+}
+
+fun GamesTest(hwnd: I64, h: ^Host) -> I64 {
+	let s = h.s
+	if !Click(hwnd, h, client.PAGE + client.GAMES) { return 55 }
+	for mode in 1..4 {
+		if !Click(hwnd, h, client.MODE + mode - 1) || !Click(hwnd, h, client.MINI + mode) {
+			return 56
+		}
+		let r = s.round
+		if r.lesson.mode != mode || !Paint(hwnd, h) { return 57 }
+		for _ in 0..128 {
+			if r.Done() { break }
+			client.Advance(s, 282)
+			SendText(hwnd, r.Next())
+		}
+		if s.page != client.RESULT || s.profile.scores[mode - 1] <= 0 { return 58 }
+		if !Click(hwnd, h, client.FORWARD) || s.page != client.GAMES { return 59 }
+	}
+	if !Click(hwnd, h, client.BACK) || !Click(hwnd, h, client.PAGE + client.REPORT) {
+		return 60
+	}
+	if !Click(hwnd, h, client.STAT + model.KeyIndex("m")) || s.focus != model.KeyIndex("m") {
+		return 61
+	}
+	if !Click(hwnd, h, client.WEAK) || s.round.lesson.id != course.WEAK {
+		return 62
+	}
+	SendKey(hwnd, 27)
+	if !Click(hwnd, h, client.LEAVE) || !Click(hwnd, h, client.BACK) { return 63 }
+	if !Click(hwnd, h, client.PAGE + client.DOCK) || !Click(hwnd, h, client.SKIN + 2) || s.options.skin != 2 {
+		return 64
+	}
+	if !Click(hwnd, h, client.BACK) { return 65 }
+	Println("Arcade, report, review and skins: OK")
+	0
+}
+
+fun StorageTest(hwnd: I64, h: ^Host, root: String) -> I64 {
+	let s = h.s
+	let data = "星空🚀\nhello\t你好"
+	let file = root + "/练习 🚀.txt"
+	if !platform.Save(file, data) || !platform.Exists(file) { return 66 }
+	if !Click(hwnd, h, client.PAGE + client.CUSTOM) { return 67 }
+	ImportFile(s, file)
+	if !s.pending || !Click(hwnd, h, client.IMPORT) || s.page != client.PLAY {
+		return 68
+	}
+	_ = WindowProc(hwnd, WM_IME_STARTCOMPOSITION, 0, 0)
+	SendKey(hwnd, 8)
+	if s.round.wrong != 0 || s.round.count != 0 { return 89 }
+	_ = WindowProc(hwnd, WM_IME_ENDCOMPOSITION, 0, 0)
+	_ = WindowProc(hwnd, WM_IME_CHAR, 0x661f, 0)
+	if s.round.count != 1 { return 90 }
+	SendText(hwnd, "空🚀")
+	if s.round.count != 3 || !h.ascii { return 69 }
+	SendText(hwnd, "h")
+	SendText(hwnd, "x")
+	if !Paint(hwnd, h) { return 70 }
+	SendText(hwnd, "ello")
+	if s.page != client.RESULT || !Click(hwnd, h, client.AGAIN) { return 71 }
+	if s.round.lesson.cards.Len() != 1 || s.round.Next() != "h" { return 72 }
+	SendKey(hwnd, 27)
+	if !Click(hwnd, h, client.LEAVE) || !Click(hwnd, h, client.BACK) { return 73 }
+	if !Click(hwnd, h, client.PAGE + client.SETTINGS) || !Click(hwnd, h, client.PILOT + 1) {
+		return 74
+	}
+	if s.slot != 1 || s.profile.stars != 0 || s.profile.custom != "" { return 75 }
+	if !Click(hwnd, h, client.MOTION) || s.options.motion { return 76 }
+	let other = client.New()
+	client.Open(other, root)
+	if other.slot != 1 || other.options.motion || other.readonly { return 77 }
+	client.Select(other, 0)
+	if other.profile.rounds != 40 || other.profile.custom != data || other.options.skin != 2 {
+		return 78
+	}
+	let path = store.Path(root, 2)
+	if !platform.Save(path, "broken") { return 79 }
+	client.Select(other, 2)
+	client.Persist(other)
+	if other.slot != 0 || platform.Read(path, 16) != "broken" { return 80 }
+	if !Click(hwnd, h, client.PILOT) || s.profile.rounds != 40 { return 81 }
+	if practice.Completed(s.profile, 0, 36) != 36 || s.blocked { return 82 }
+	if !Click(hwnd, h, client.BACK) { return 83 }
+	Println("Unicode, imports, persistence, profile switching and corrupt file protection: OK")
+	0
+}
+
+fun SmokeTest(hwnd: I64, h: ^Host) -> I64 {
+	let root = Sandbox()
+	if root == "" { return 30 }
+	defer CleanSandbox(root)
+	client.Open(h.s, root)
+	if !Paint(hwnd, h) { return 31 }
+	if positionWindow(hwnd, 0, 0, 0, 1024, 690, 0x16) == 0 || !Paint(hwnd, h) {
+		return 32
+	}
+	for id in client.CLICK..client.BOOST + 1 {
+		if h.sounds.clips[id] == 0 { return 33 }
+	}
+	DropTarget(h)
+	if !Paint(hwnd, h) { return 34 }
+	let courseResult = CourseTest(hwnd, h)
+	if courseResult != 0 { return courseResult }
+	let gamesResult = GamesTest(hwnd, h)
+	if gamesResult != 0 { return gamesResult }
+	let storageResult = StorageTest(hwnd, h, root)
+	if storageResult != 0 { return storageResult }
+	Println("Window, D2D, pause, sound buffers, " + I64ToString(h.frames) + " frames: OK")
+	0
+}

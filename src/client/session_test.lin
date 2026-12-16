@@ -1,0 +1,144 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.model
+
+@Test
+fun ActionsAndPause(t: ^testing.Test) {
+	let s = New()
+	t.Equal(s.page, HOME)
+	Key(s, 13, false)
+	t.Equal(s.page, PLAY)
+	Input(s, "f")
+	t.Equal(s.round.index, 1)
+	Advance(s, 1000)
+	Key(s, 27, false)
+	t.Equal(s.page, PAUSE)
+	Advance(s, 10000)
+	t.Equal(s.round.elapsed, 1000)
+	Input(s, "j")
+	t.Equal(s.round.index, 1)
+	Key(s, 13, false)
+	t.Equal(s.page, PLAY)
+	Input(s, "j")
+	t.Equal(s.round.index, 2)
+	Act(s, HOLD)
+	Act(s, LEAVE)
+	t.Equal(s.page, HOME)
+	t.Equal(s.profile.right, 2)
+	t.Equal(s.profile.rounds, 0)
+	Act(s, PAGE + MAP)
+	t.Equal(s.page, MAP)
+	Key(s, 39, false)
+	t.Equal(s.chapter, 1)
+	Key(s, 50, false)
+	t.Equal(s.round.lesson.id, 5)
+}
+
+@Test
+fun ResultsAreIdempotent(t: ^testing.Test) {
+	let s = New()
+	Act(s, START)
+	Input(s, "a")
+	for _ in 0..150 {
+		if s.page != PLAY { break }
+		Advance(s, 330)
+		Input(s, s.round.Next())
+	}
+	t.Equal(s.page, RESULT)
+	t.Equal(s.round.wrong, 1)
+	t.Equal(s.round.missed.Len(), 1)
+	let earned = s.profile.stars
+	t.Assert(earned > 0)
+	Advance(s, 4000)
+	Input(s, "a")
+	Closing(s)
+	t.Equal(s.profile.stars, earned)
+	Act(s, AGAIN)
+	t.Equal(s.round.lesson.cards.Len(), 1)
+	t.Equal(s.round.Next(), "f")
+}
+
+@Test
+fun CustomTextDoesNotCountComposition(t: ^testing.Test) {
+	let s = New()
+	Import(s, "我爱星空\nhello")
+	t.Equal(s.page, CUSTOM)
+	t.Equal(s.profile.custom, "")
+	Act(s, IMPORT)
+	t.Equal(s.page, PLAY)
+	t.Equal(s.round.lesson.kind, model.HANZI)
+	Input(s, "我爱")
+	Input(s, "星空")
+	t.Equal(s.round.index, 1)
+	t.Equal(s.round.count, 4)
+	Input(s, "hello")
+	t.Equal(s.page, RESULT)
+	t.Equal(s.round.count, 9)
+}
+
+@Test
+fun PresetsAndOptions(t: ^testing.Test) {
+	let s = New()
+	Act(s, MUTE)
+	t.Assert(!s.options.sound)
+	Act(s, PAGE + SETTINGS)
+	t.Equal(s.page, SETTINGS)
+	Act(s, MOTION)
+	t.Assert(!s.options.motion)
+	Act(s, BACK)
+	t.Equal(s.page, HOME)
+	Act(s, TRAIN)
+	t.Equal(s.page, PLAY)
+	t.Equal(s.daily, 1)
+	for index in 0..3 {
+		for _ in 0..100 {
+			if s.page != PLAY { break }
+			Input(s, s.round.Next())
+		}
+		t.Equal(s.page, RESULT)
+		t.Equal(s.daily, index + 1)
+		Key(s, 13, false)
+	}
+	t.Equal(s.page, HOME)
+	t.Equal(s.profile.rounds, 3)
+}
+
+@Test
+fun FingerGuideAndBreak(t: ^testing.Test) {
+	let s = New()
+	Act(s, START)
+	Input(s, "f")
+	Advance(s, 900)
+	Key(s, 114, false)
+	t.Equal(s.page, GUIDE)
+	Input(s, "N")
+	Advance(s, 5000)
+	t.Equal(s.focus, model.KeyIndex("n"))
+	t.Equal(s.round.elapsed, 900)
+	t.Equal(s.round.right, 1)
+	t.Equal(s.round.wrong, 0)
+	Key(s, 27, false)
+	t.Equal(s.page, PLAY)
+	t.Equal(s.round.Next(), "j")
+	Advance(s, 900000)
+	t.Equal(s.page, PAUSE)
+	Key(s, 13, false)
+	Input(s, "j")
+	t.Equal(s.round.index, 2)
+}
+
+@Test
+fun MapAndBack(t: ^testing.Test) {
+	let s = New()
+	Act(s, PAGE + MAP)
+	Act(s, WORLD + 7)
+	Key(s, 51, false)
+	t.Equal(s.round.lesson.id, 30)
+	Act(s, HOLD)
+	Act(s, LEAVE)
+	t.Equal(s.page, MAP)
+	t.Equal(s.chapter, 7)
+	Act(s, BACK)
+	t.Equal(s.page, HOME)
+}

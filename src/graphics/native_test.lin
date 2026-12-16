@@ -1,0 +1,10 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+@Test
+fun DrawingLayout(t: ^testing.Test) {
+	t.Equal(SizeOf[WindowProps](), 24)
+	t.Equal(SizeOf[TargetProps](), 28)
+	t.Equal(SizeOf[RoundRect](), 24)
+}

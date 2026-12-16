@@ -1,0 +1,141 @@
+//! 成长记录用实际击键汇总生成。没有记录的按键保持灰色。
+import core.math
+import src.client
+import src.course
+import src.practice
+import src.model
+
+fun Rate(right: I64, wrong: I64) -> String {
+	if right + wrong == 0 { return "—" }
+	N(right * 100 / (right + wrong)) + "%"
+}
+
+fun Shade(stat: ^practice.KeyStat) -> I64 {
+	if stat.hits + stat.misses == 0 { return 0x2b3968 }
+	let rate = practice.KeyAccuracy(stat)
+	if rate >= 95 { return 0x277c7d }
+	if rate >= 80 { return 0x4466b4 }
+	0xa35d51
+}
+
+def Scene {
+	fun History(self) {
+		let s = self.s
+		let p = s.profile
+		let today = practice.DateOf(p, s.today)
+		self.Panel(Box(88.0, 133.0, 477.0, 650.0), 29.0, false)
+		self.Left("今日练习", 124.0, 185.0, 24, MUTED, 600)
+		self.Right(N(today.rounds) + " 轮完成", 529.0, 185.0, 20, MINT, 600)
+		self.Left(model.Clock(today.ms), 124.0, 257.0, 62, WHITE, 700)
+		self.Right("目标 " + N(s.options.goal) + " 分钟", 529.0, 269.0, 22, MUTED, 500)
+		self.Progress(Box(125.0, 312.0, 404.0, 11.0), today.ms as F64 / (s.options.goal * 60000) as F64, MINT)
+		let values: List[String] = [Rate(today.right, today.wrong), N(today.best), N(today.backspaces)]
+		let titles: List[String] = ["准确率", "最长连击", "退格"]
+		for i in 0..3 {
+			let x = 186.0 + 139.0 * i as F64
+			self.Text(values[i], x, 380.0, 29, WHITE, 700)
+			self.Text(titles[i], x, 421.0, 19, MUTED, 500)
+		}
+		self.c.Line(124.0, 466.0, 529.0, 466.0, FAINT, 0.24, 1.0)
+		self.Left("最近 7 天", 124.0, 509.0, 23, WHITE, 700)
+		let days: List[^practice.Day] = []
+		var peak = 60000
+		var sum = 0
+		for j in 0..7 {
+			let d = practice.DateOf(p, s.today - 6 + j)
+			days.Push(d)
+			sum += d.ms
+			peak = math.MaxI64(peak, d.ms)
+		}
+		self.Right("合计 " + model.Clock(sum), 529.0, 509.0, 20, MINT, 600)
+		for i in 0..7 {
+			let x = 151.0 + 58.0 * i as F64
+			let ms = days[i].ms
+			let h = math.Max(6.0, ms as F64 / peak as F64 * 121.0)
+			let shade = if ms == 0 {
+				0x394a7c
+			} else if i == 6 {
+				MINT
+			} else {
+				0x799cff
+			}
+			self.c.Fill(Box(x - 16.0, 686.0 - h, 32.0, h), math.Min(10.0, h * 0.5), shade)
+			if ms > 0 {
+				self.Text(model.Clock(ms), x, 665.0 - h, 15, MUTED, 600)
+			}
+			self.Text(if i == 6 {
+				"今天"
+			} else if i == 5 {
+				"昨天"
+			} else {
+				N(6 - i) + "天前"
+			}, x, 723.0, 16, if i == 6 { MINT } else { MUTED }, 500)
+		}
+	}
+
+	fun HeatRow(self, keys: String, x: F64, y: F64) {
+		let s = self.s
+		for i in 0..keys.Len() {
+			let k = model.KeyIndex(keys.Slice(i, i + 1))
+			let id = client.STAT + k
+			let stat = s.profile.stats[k]
+			let r = Box(x + i as F64 * 62.0, y, 54.0, 55.0)
+			self.Link(r, id)
+			self.c.Fill(r, 11.0, Shade(stat))
+			if self.Hot(id) || s.focus == k {
+				self.c.Outline(r, 11.0, GOLD, 1.0, 2.3)
+			}
+			self.Text(model.KeyName(k), r.Cx(), r.Cy() - 1.0, 21, WHITE, 600)
+		}
+	}
+
+	fun Heatmap(self) {
+		let s = self.s
+		let p = s.profile
+		self.Panel(Box(589.0, 133.0, 922.0, 650.0), 29.0, false)
+		self.Left("按键准确率", 631.0, 187.0, 28, WHITE, 700)
+		let colors: List[I64] = [0x2b3968, 0xa35d51, 0x4466b4, 0x277c7d]
+		let labels: List[String] = ["未练习", "低于 80%", "80–94%", "95% 以上"]
+		for j in 0..4 {
+			let x = 925.0 + 137.0 * j as F64
+			self.c.Dot(x, 187.0, 8.0, colors[j], 1.0)
+			self.Left(labels[j], x + 17.0, 186.0, 18, MUTED, 500)
+		}
+		self.HeatRow(model.TOP, 636.0, 243.0)
+		self.HeatRow(model.HIGH, 664.0, 307.0)
+		self.HeatRow(model.HOME, 701.0, 371.0)
+		self.HeatRow(model.LOW, 741.0, 435.0)
+		let bar = Box(882.0, 499.0, 318.0, 40.0)
+		let blank = model.KeyIndex(" ")
+		self.Link(bar, client.STAT + blank)
+		self.c.Fill(bar, 12.0, Shade(p.stats[blank]))
+		self.Text("空格", bar.Cx(), bar.Cy() - 1.0, 17, WHITE, 600)
+		let k = if s.hot >= client.STAT { s.hot - client.STAT } else { s.focus }
+		if k >= 0 && k < p.stats.Len() {
+			let stat = p.stats[k]
+			let ms = if stat.samples == 0 { "—" } else { N(practice.KeyDelay(stat)) + " ms" }
+			let name = model.KeyName(k) + "  ·  " + model.FingerName(k)
+			self.Text(name + "       准确率  " + Rate(stat.hits, stat.misses) + "       失误  " + N(stat.misses) + " 次       平均间隔  " + ms, 1048.0, 586.0, 20, WHITE, 600)
+		} else {
+			self.Text("指向或点击一个键，查看指法、失误次数和平均击键间隔", 1048.0, 586.0, 20, MUTED, 500)
+		}
+		self.c.Line(634.0, 627.0, 1466.0, 627.0, FAINT, 0.24, 1.0)
+		let weak = practice.Weakest(p.stats, 5)
+		self.Left(if weak.Len() == 0 { "先从定位键热身" } else { "建议下次练习" }, 635.0, 674.0, 23, WHITE, 700)
+		var letters = ""
+		for key in weak {
+			letters = letters + model.KeyName(key) + "   "
+		}
+		self.Left(if weak.Len() == 0 { "F   J" } else { letters }, 635.0, 725.0, 25, GOLD, 700)
+		self.Button(Box(1193.0, 665.0, 274.0, 65.0), client.WEAK, "专项练习", true)
+	}
+
+	fun Report(self) {
+		let p = self.s.profile
+		self.Space(false)
+		self.Nav("成长报告", "飞行员 " + N(self.s.slot + 1) + "    ·    已完成 " + N(practice.Completed(p, 0, course.LEVELS)) + " / 36 关")
+		self.History()
+		self.Heatmap()
+		self.Text("按键统计只看目标键。中文按上屏文字计数，不记录选字过程。", 800.0, 841.0, 19, MUTED, 500)
+	}
+}

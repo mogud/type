@@ -1,0 +1,68 @@
+//! 实色、线性渐变和径向渐变。
+@file:Unsafe
+
+import std.ffi
+import src.model
+
+internal struct Brush {
+	handle: I64
+	owned: Bool = false
+}
+
+def Brush {
+	// 实色画刷由画布复用，渐变画刷由创建者释放。
+
+	internal fun Dispose(self) {
+		if self.owned {
+			Release(self.handle)
+		}
+	}
+}
+
+@ReprC
+struct Stop {
+	pos: F32
+	color: ColorF
+}
+
+fun At(pos: F64, rgb: I64, opacity: F64) -> Stop {
+	Stop{ pos: pos as F32; color: Color(rgb, opacity) }
+}
+
+def Canvas {
+	fun Gradient(self, stops: *Stop, count: I64, axis: *F32, radial: Bool) -> Brush {
+		var collection: I64 = 0
+		let create = Method(self.rt, 9) as ffi.CFunc[(I64, *Stop, U32, U32, U32, *I64) -> I32]
+		if create.Call(self.rt, stops, count as U32, 0, 0, &collection) < 0 {
+			return Brush{ handle: 0 }
+		}
+		let slot = if radial { 11 } else { 10 }
+		let make = Method(self.rt, slot) as ffi.CFunc[(I64, *F32, I64, I64, *I64) -> I32]
+		var brush: I64 = 0
+		_ = make.Call(self.rt, axis, 0, collection, &brush)
+		Release(collection)
+		Brush{ handle: brush; owned: true }
+	}
+
+	internal fun Linear(self, axis: model.Box, colors: model.Ramp) -> Brush {
+		let stops: Array[Stop, 5] = [At(0.0, colors.a, 1.0), At(0.25, colors.b, 1.0), At(0.5, colors.c, 1.0), At(0.75, colors.d, 1.0), At(1.0, colors.e, 1.0)]
+		let line: Array[F32, 4] = [axis.x as F32, axis.y as F32, axis.Right() as F32, axis.Bottom() as F32]
+		self.Gradient(stops.AsPtr(), 5, line.AsPtr(), false)
+	}
+
+	internal fun Shade(self, r: model.Box, radius: F64, colors: model.Ramp, vertical: Bool) {
+		let axis = if vertical { model.Rect(r.x, r.y, 0.0, r.h) } else { r }
+		let brush = self.Linear(axis, colors)
+		self.Paint(r, radius, brush)
+		brush.Dispose()
+	}
+
+	internal fun Glow(self, x: F64, y: F64, rx: F64, ry: F64, rgb: I64, alpha: F64) {
+		if rx <= 0.0 || ry <= 0.0 || alpha <= 0.0 { return }
+		let stops: Array[Stop, 4] = [At(0.0, rgb, alpha), At(0.28, rgb, alpha * 0.67), At(0.65, rgb, alpha * 0.16), At(1.0, rgb, 0.0)]
+		let radial: Array[F32, 6] = [x as F32, y as F32, 0.0, 0.0, rx as F32, ry as F32]
+		let brush = self.Gradient(stops.AsPtr(), 4, radial.AsPtr(), true)
+		self.Paint(model.Rect(x - rx, y - ry, rx * 2.0, ry * 2.0), 0.0, brush)
+		brush.Dispose()
+	}
+}

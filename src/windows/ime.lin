@@ -1,0 +1,95 @@
+//! 英文练习暂时与当前输入法上下文分离，进入中文或离开练习时恢复。
+//! 只接收上屏的 UTF-16 结果串，不统计拼音预编辑、候选翻页或选词按键。
+@file:Unsafe
+
+import src.client
+import src.platform
+
+@Extern("ImmAssociateContext", lib: "imm32")
+fun associate(hwnd: I64, ctx: I64) -> I64
+
+@Extern("ImmGetContext", lib: "imm32")
+fun context(hwnd: I64) -> I64
+
+@Extern("ImmReleaseContext", lib: "imm32")
+fun releaseContext(hwnd: I64, ctx: I64) -> I32
+
+@Extern("ImmSetCompositionWindow", lib: "imm32")
+fun setComposition(ctx: I64, form: *I32) -> I32
+
+@Extern("ImmSetCandidateWindow", lib: "imm32")
+fun setCandidate(ctx: I64, form: *I32) -> I32
+
+@Extern("ImmGetCompositionStringW", lib: "imm32")
+fun composition(ctx: I64, kind: U32, buff: *U16, size: U32) -> I32
+
+@Extern("GetKeyState", lib: "user32")
+fun keyState(vk: I32) -> I16
+
+fun SyncIme(hwnd: I64, h: ^Host) {
+	let s = h.s
+	let ascii = s.page == client.GUIDE || s.page == client.PLAY && !s.round.Done() && !s.round.Current().ime
+	if ascii != h.ascii {
+		h.ascii = ascii
+		h.lead = 0
+		if ascii {
+			h.ime = associate(hwnd, 0)
+		} else {
+			_ = associate(hwnd, h.ime)
+			h.ime = 0
+		}
+	}
+}
+
+fun PlaceIme(hwnd: I64, h: ^Host) {
+	let ctx = context(hwnd)
+	if ctx == 0 { return }
+	defer {
+		_ = releaseContext(hwnd, ctx)
+	}
+	let f = client.Fit(h.width, h.height)
+	let x = (f.x + 640.0 * f.scale) as I32
+	let y = (f.y + 520.0 * f.scale) as I32
+	let form: Array[I32, 7] = [2, x, y, 0, 0, 0, 0]
+	let place: Array[I32, 8] = [0, 64, x, y, 0, 0, 0, 0]
+	_ = setComposition(ctx, form.AsPtr())
+	_ = setCandidate(ctx, place.AsPtr())
+}
+
+fun ResultIme(hwnd: I64, h: ^Host) -> Bool {
+	let ctx = context(hwnd)
+	if ctx == 0 { return false }
+	defer {
+		_ = releaseContext(hwnd, ctx)
+	}
+	var buffer: Array[U16, 1024] = Array.Zero()
+	let n = composition(ctx, 0x800, buffer.AsPtr(), 2046)
+	if n < 0 || n > 2046 { return false }
+	buffer[n as I64 / 2] = 0
+	h.s.composing = false
+	if n > 0 {
+		client.Input(h.s, platform.Utf8(buffer.AsPtr()))
+	}
+	true
+}
+
+fun Character(h: ^Host, wp: I64) {
+	if wp < 32 || wp == 127 || wp > 65535 || h.s.page != client.PLAY && h.s.page != client.GUIDE {
+		return
+	}
+	var buffer: Array[U16, 3] = Array.Zero()
+	if wp >= 0xd800 && wp < 0xdc00 {
+		h.lead = wp
+		return
+	}
+	if wp >= 0xdc00 && wp < 0xe000 {
+		if h.lead == 0 { return }
+		buffer[0] = h.lead as U16
+		buffer[1] = wp as U16
+	} else {
+		buffer[0] = wp as U16
+	}
+	h.lead = 0
+	h.s.caps = keyState(20) & 1 != 0
+	client.Input(h.s, platform.Utf8(buffer.AsPtr()))
+}

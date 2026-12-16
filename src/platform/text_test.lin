@@ -1,0 +1,16 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+@Test
+fun UnicodePaths(t: ^testing.Test) {
+	let name = "星际 🚀 练习/自定义.txt"
+	var buffer: Array[U16, 64] = Array.Zero()
+	unsafe {
+		t.Assert(Wide(name, buffer.AsPtr(), 64) > 0)
+		t.Equal(Utf8(buffer.AsPtr()), name)
+		t.Equal(Wide(name, buffer.AsPtr(), 3), 0 as I32)
+		t.Equal(Utf8(buffer.AsPtr()), "")
+	}
+	t.Assert(Args()[0].Len() > 0)
+}

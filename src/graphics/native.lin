@@ -1,0 +1,108 @@
+//! Windows x64 的 Direct2D、DirectWrite 和 COM 接口。方法槽与原生布局仅在本模块内使用。
+@file:Unsafe
+
+import std.ffi
+import src.model
+
+@Extern("D2D1CreateFactory", lib: "d2d1")
+fun d2dCreate(kind: I32, iid: *U32, options: I64, out: *I64) -> I32
+
+@Extern("DWriteCreateFactory", lib: "dwrite")
+fun dwriteCreate(kind: I32, iid: *U32, out: *I64) -> I32
+
+// Windows x64 的 COM 方法使用标准 C ABI，首参为接口指针。
+fun Method(p: I64, i: I64) -> I64 {
+	let table = *(p as *I64)
+	(table as *I64)[i]
+}
+
+fun Release(p: I64) {
+	if p == 0 { return }
+	let release = Method(p, 2) as ffi.CFunc[(I64) -> U32]
+	_ = release.Call(p)
+}
+
+@ReprC
+struct ColorF {
+	r: F32
+	g: F32
+	b: F32
+	a: F32
+}
+
+fun Color(rgb: I64, alpha: F64) -> ColorF {
+	let r = (rgb >> 16 & 255) as F64
+	let g = (rgb >> 8 & 255) as F64
+	let b = (rgb & 255) as F64
+	ColorF{
+		r: (r / 255.0) as F32
+		g: (g / 255.0) as F32
+		b: (b / 255.0) as F32
+		a: alpha as F32
+	}
+}
+
+@ReprC
+internal struct PointF {
+	x: F32
+	y: F32
+}
+
+internal fun Point(x: F64, y: F64) -> PointF {
+	PointF{ x: x as F32; y: y as F32 }
+}
+
+// D2D1_POINT_2F 是按值传入的八字节结构体。
+fun Packed(x: F64, y: F64) -> I64 {
+	let p = Point(x, y)
+	*(&p as *I64)
+}
+
+@ReprC
+struct RectF {
+	left: F32
+	top: F32
+	right: F32
+	bottom: F32
+}
+
+fun Bounds(r: model.Box) -> RectF {
+	RectF{
+		left: r.x as F32
+		top: r.y as F32
+		right: (r.x + r.w) as F32
+		bottom: (r.y + r.h) as F32
+	}
+}
+
+@ReprC
+struct RoundRect {
+	area: RectF
+	rx: F32
+	ry: F32
+}
+
+@ReprC
+struct TargetProps {
+	kind: U32 = 0
+	format: U32 = 0
+	alpha: U32 = 0
+	dpiX: F32 = 96.0
+	dpiY: F32 = 96.0
+	usage: U32 = 0
+	level: U32 = 0
+}
+
+@ReprC
+struct WindowProps {
+	hwnd: I64
+	width: U32
+	height: U32
+	options: U32 = 2
+}
+
+@Extern("CoInitializeEx", lib: "ole32")
+fun comInit(reserved: I64, flags: U32) -> I32
+
+@Extern("CoUninitialize", lib: "ole32")
+fun comClose()

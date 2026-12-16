@@ -1,0 +1,130 @@
+//! 画布管理渲染目标和复用的单色画刷。每帧由 Begin 与 End 包围。
+@file:Unsafe
+
+import std.ffi
+import src.platform
+import src.model
+
+internal struct Canvas {
+	dev: Device
+	rt: I64
+	ink: I64
+}
+
+fun Surface(dev: Device, rt: I64) -> Canvas {
+	var ink: I64 = 0
+	if rt != 0 {
+		let black = Color(0, 1.0)
+		let create = Method(rt, 8) as ffi.CFunc[(I64, *ColorF, I64, *I64) -> I32]
+		_ = create.Call(rt, &black, 0, &ink)
+	}
+	Canvas{ dev: dev; rt: rt; ink: ink }
+}
+
+internal const LEFT: I64 = 0
+internal const RIGHT: I64 = 1
+internal const CENTER: I64 = 2
+
+def Canvas {
+	internal fun Measure(self, text: String, size: I64, weight: I64) -> F64 {
+		self.dev.Measure(text, size, weight)
+	}
+
+	internal fun Valid(self) -> Bool {
+		self.rt != 0 && self.ink != 0
+	}
+
+	internal fun Dispose(self) {
+		Release(self.ink)
+		Release(self.rt)
+	}
+
+	internal fun Resize(self, width: I64, height: I64) -> Bool {
+		let sz: Array[U32, 2] = [width as U32, height as U32]
+		let resize = Method(self.rt, 58) as ffi.CFunc[(I64, *U32) -> I32]
+		resize.Call(self.rt, sz.AsPtr()) >= 0
+	}
+
+	internal fun Begin(self) {
+		let begin = Method(self.rt, 48) as ffi.CFunc[(I64) -> Unit]
+		begin.Call(self.rt)
+	}
+
+	internal fun End(self) -> I32 {
+		let end = Method(self.rt, 49) as ffi.CFunc[(I64, I64, I64) -> I32]
+		end.Call(self.rt, 0, 0)
+	}
+
+	internal fun Transform(self, scale: F64, x: F64, y: F64) {
+		let m: Array[F32, 6] = [scale as F32, 0.0, 0.0, scale as F32, x as F32, y as F32]
+		let set = Method(self.rt, 30) as ffi.CFunc[(I64, *F32) -> Unit]
+		set.Call(self.rt, m.AsPtr())
+	}
+
+	internal fun Clip(self, r: model.Box) {
+		let area = Bounds(r)
+		let push = Method(self.rt, 45) as ffi.CFunc[(I64, *RectF, I32) -> Unit]
+		push.Call(self.rt, &area, 1)
+	}
+
+	internal fun Unclip(self) {
+		let pop = Method(self.rt, 46) as ffi.CFunc[(I64) -> Unit]
+		pop.Call(self.rt)
+	}
+
+	internal fun Solid(self, rgb: I64, alpha: F64) -> Brush {
+		let c = Color(rgb, alpha)
+		let set = Method(self.ink, 8) as ffi.CFunc[(I64, *ColorF) -> Unit]
+		set.Call(self.ink, &c)
+		Brush{ handle: self.ink }
+	}
+
+	fun Paint(self, r: model.Box, radius: F64, brush: Brush) {
+		if r.w <= 0.0 || r.h <= 0.0 || brush.handle == 0 { return }
+		let rect = Bounds(r)
+		if radius > 0.0 {
+			let rr = RoundRect{ area: rect; rx: radius as F32; ry: radius as F32 }
+			let fill = Method(self.rt, 19) as ffi.CFunc[(I64, *RoundRect, I64) -> Unit]
+			fill.Call(self.rt, &rr, brush.handle)
+		} else {
+			let fill = Method(self.rt, 17) as ffi.CFunc[(I64, *RectF, I64) -> Unit]
+			fill.Call(self.rt, &rect, brush.handle)
+		}
+	}
+
+	internal fun Fill(self, r: model.Box, radius: F64, rgb: I64) {
+		self.Paint(r, radius, self.Solid(rgb, 1.0))
+	}
+
+	internal fun Tint(self, r: model.Box, radius: F64, rgb: I64, alpha: F64) {
+		self.Paint(r, radius, self.Solid(rgb, alpha))
+	}
+
+	internal fun Outline(self, r: model.Box, radius: F64, rgb: I64, alpha: F64, width: F64) {
+		let rr = RoundRect{ area: Bounds(r); rx: radius as F32; ry: radius as F32 }
+		let stroke = Method(self.rt, 18) as ffi.CFunc[(I64, *RoundRect, I64, F32, I64) -> Unit]
+		stroke.Call(self.rt, &rr, self.Solid(rgb, alpha).handle, width as F32, 0)
+	}
+
+	internal fun Dot(self, x: F64, y: F64, radius: F64, rgb: I64, alpha: F64) {
+		let ellipse: Array[F32, 4] = [x as F32, y as F32, radius as F32, radius as F32]
+		let fill = Method(self.rt, 21) as ffi.CFunc[(I64, *F32, I64) -> Unit]
+		fill.Call(self.rt, ellipse.AsPtr(), self.Solid(rgb, alpha).handle)
+	}
+
+	internal fun Line(self, x: F64, y: F64, u: F64, v: F64, rgb: I64, alpha: F64, width: F64) {
+		let draw = Method(self.rt, 15) as ffi.CFunc[(I64, I64, I64, I64, F32, I64) -> Unit]
+		draw.Call(self.rt, Packed(x, y), Packed(u, v), self.Solid(rgb, alpha).handle, width as F32, 0)
+	}
+
+	internal fun Text(self, r: model.Box, s: String, size: I64, weight: I64, align: I64, rgb: I64) {
+		if s.Len() == 0 { return }
+		let format = self.dev.Font(size, weight, align)
+		if format == 0 { return }
+		var buf: Array[U16, 512] = Array.Zero()
+		let n = platform.Wide(s, buf.AsPtr(), 512)
+		let area = Bounds(r)
+		let draw = Method(self.rt, 27) as ffi.CFunc[(I64, *U16, U32, I64, *RectF, I64, I32, I32) -> Unit]
+		draw.Call(self.rt, buf.AsPtr(), n as U32, format, &area, self.Solid(rgb, 1.0).handle, 2, 0)
+	}
+}

@@ -1,0 +1,53 @@
+import src.client
+import src.assets
+
+def Scene {
+	fun Toggle(self, x: F64, y: F64, id: I64, name: String, description: String, on: Bool) {
+		let r = Box(x - 17.0, y - 43.0, 622.0, 91.0)
+		self.Link(r, id)
+		if self.Hot(id) {
+			self.c.Tint(r, 18.0, 0x889bff, 0.14)
+		}
+		self.Left(name, x, y - 15.0, 23, WHITE, 700)
+		self.Left(description, x, y + 20.0, 18, MUTED, 500)
+		let shape = Center(x + 548.0, y, 73.0, 38.0)
+		self.c.Fill(shape, 19.0, if on { MINT } else { 0x3b4e83 })
+		self.c.Dot(x + 548.0 + if on { 17.0 } else { -17.0 }, y, 14.0, if on { INK } else { WHITE }, 1.0)
+	}
+
+	fun Settings(self) {
+		let s = self.s
+		let o = s.options
+		self.Space(false)
+		self.Nav("飞行设置", "设置和学习进度保存在当前电脑")
+		self.Panel(Box(93.0, 142.0, 691.0, 649.0), 30.0, false)
+		self.Left("练习偏好", 146.0, 204.0, 31, WHITE, 700)
+		self.Toggle(145.0, 293.0, client.SOUND, "声音", "按键音、过关提示和单词朗读", o.sound)
+		self.Toggle(145.0, 396.0, client.VOICE, "自动朗读", "英文单词和句子会在出现时朗读", o.voice)
+		self.Toggle(145.0, 499.0, client.MOTION, "动态效果", "飞船漂浮、星光闪烁和击键动画", o.motion)
+		self.Toggle(145.0, 602.0, client.KEYS, "屏幕键盘", "中文输入与盲打关会自动收起键盘", o.keyboard)
+		self.Toggle(145.0, 705.0, client.ASSIST, "指法提示", "高亮下一键，显示手指分工和 Shift 位置", o.hints)
+		self.Panel(Box(813.0, 142.0, 692.0, 649.0), 30.0, false)
+		self.Left("选择飞行员", 862.0, 204.0, 31, WHITE, 700)
+		self.Left("每位飞行员有独立的记录、涂装和自选材料。", 862.0, 255.0, 20, MUTED, 500)
+		for i in 0..3 {
+			let x = 956.0 + i as F64 * 202.0
+			let r = Center(x, 366.0, 186.0, 148.0)
+			let id = client.PILOT + i
+			let active = s.slot == i
+			self.Link(r, id)
+			self.c.Tint(r, 23.0, if active { MINT } else { 0x829aff }, if self.Hot(id) { 0.2 } else { 0.1 })
+			self.c.Outline(r, 23.0, if active { MINT } else { 0x8faaff }, if active { 0.81 } else { 0.29 }, 1.6)
+			self.Sprite(assets.SHIP + i, x, 337.0, 103.0, 90.0)
+			self.Text("飞行员 " + N(i + 1), x, 404.0, 20, if active { MINT } else { WHITE }, 600)
+		}
+		self.Left("每天想练多久？", 862.0, 500.0, 23, WHITE, 600)
+		for i in 0..3 {
+			let time = (i + 1) * 5
+			self.Chip(Center(956.0 + 202.0 * i as F64, 566.0, 184.0, 52.0), client.GOAL + i, N(time) + " 分钟", time == s.options.goal)
+		}
+		self.Button(Box(862.0, 642.0, 255.0, 64.0), client.EXPAND, "切换全屏", false)
+		self.Button(Box(1153.0, 642.0, 303.0, 64.0), client.BACK, "完成", true)
+		self.Text("Esc 暂停或返回     ·     F1 指法提示     ·     F2 朗读     ·     F11 全屏", 800.0, 848.0, 20, MUTED, 500)
+	}
+}

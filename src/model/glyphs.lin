@@ -1,0 +1,45 @@
+//! 练习按 Unicode 码点前进；Win32 代理对在窗口层合并，UTF-8 字节位置不进入计分。
+import core.math
+import std.strings
+
+internal fun Glyphs(text: String) -> List[String] {
+	let out: List[String] = []
+	var i = 0
+	for i < text.Len() {
+		let start = i
+		i += 1
+		for i < text.Len() && text.ByteAt(i) & 192 == 128 {
+			i += 1
+		}
+		out.Push(text.Slice(start, i))
+	}
+	out
+}
+
+internal fun Short(text: String, limit: I64) -> String {
+	let chars = Glyphs(text)
+	if chars.Len() <= limit { return text }
+	let buf = StringBuilder.New()
+	for i in 0..math.MaxI64(0, limit - 1) {
+		buf.Append(chars[i])
+	}
+	buf.Append("…")
+	buf.Build()
+}
+
+internal fun WideText(text: String) -> Bool {
+	for i in 0..text.Len() {
+		if text.ByteAt(i) >= 128 { return true }
+	}
+	false
+}
+
+internal fun Number(value: I64) -> String {
+	value.ToString()
+}
+
+internal fun Clock(ms: I64) -> String {
+	let seconds = ms / 1000
+	let tail = seconds % 60
+	Number(seconds / 60) + if tail < 10 { ":0" } else { ":" } + Number(tail)
+}

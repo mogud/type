@@ -1,0 +1,97 @@
+//! 按键探索时练习计时停止。键位、两只手和按键分工都从同一张指法表读取。
+import src.model
+import src.client
+
+def Scene {
+	fun LearnKey(self, k: I64, r: model.Box, goal: I64) {
+		let c = self.c
+		let active = goal == k
+		let on = model.Finger(goal) == model.Finger(k)
+		let color = FingerTint(k)
+		self.Link(r, client.STAT + k)
+		c.Fill(r, 13.0, 0x1a2752)
+		c.Tint(r, 13.0, if active { GOLD } else { color }, if active {
+			1.0
+		} else if on {
+			0.45
+		} else {
+			0.14
+		})
+		c.Outline(r, 13.0, if active { 0xfff8ac } else { color }, if active || on { 0.96 } else { 0.48 }, if active { 2.7 } else { 1.45 })
+		self.Text(model.KeyName(k), r.Cx(), r.Cy() - 2.0, 22, if active { INK } else { WHITE }, 700)
+		if k == model.KeyIndex("f") || k == model.KeyIndex("j") {
+			c.Fill(Center(r.Cx(), r.Bottom() - 7.0, 21.0, 3.0), 1.5, if active { INK } else { WHITE })
+		}
+	}
+
+	fun LearnRow(self, row: String, x: F64, y: F64, k: I64) {
+		for i in 0..row.Len() {
+			let key = model.KeyIndex(row.Slice(i, i + 1))
+			self.LearnKey(key, Box(x + i as F64 * 80.0, y, 71.0, 61.0), k)
+		}
+	}
+
+	fun Glove(self, x: F64, left: Bool, key: I64) {
+		let c = self.c
+		let sign = if left { 1.0 } else { -1.0 }
+		let labels = if left { "asdf" } else { ";lkj" }
+		let top: List[F64] = [614.0, 548.0, 511.0, 537.0]
+		let ink = 0x334777
+		let fill = 0xc6ddff
+		let palm = Center(x, 727.0, 253.0, 187.0)
+		c.Fill(Center(x, 802.0, 164.0, 81.0), 35.0, ink)
+		let sx = x + sign * 94.0
+		let ex = x + sign * 187.0
+		let thumb = model.Finger(key) == 8
+		c.Stroke(sx, 748.0, ex, 664.0, ink, 1.0, 79.0)
+		c.Stroke(sx, 748.0, ex, 664.0, if thumb { GOLD } else { fill }, 1.0, 66.0)
+		c.Dot(ex, 664.0, 23.0, if thumb { 0xffad49 } else { 0x859ed5 }, 1.0)
+		c.Stroke(ex - 11.0, 664.0, ex + 11.0, 664.0, INK, 0.8, 3.0)
+		c.Fill(palm.Inset(-6.0), 63.0, ink)
+		for j in 0..4 {
+			let ch = labels.Slice(j, j + 1)
+			let home = model.KeyIndex(ch)
+			let on = model.Finger(key) == model.Finger(home)
+			let tip = x + sign * (j as F64 - 1.5) * 64.0
+			let y = top[j]
+			let color = FingerTint(home)
+			c.Fill(Box(tip - 33.0, y - 6.0, 66.0, 725.0 - y), 33.0, ink)
+			c.Fill(Box(tip - 27.0, y, 54.0, 715.0 - y), 27.0, if on { GOLD } else { fill })
+			c.Dot(tip, y + 29.0, 21.0, if on { 0xffb740 } else { color }, 1.0)
+			self.Text(model.KeyName(home), tip, y + 28.0, 19, INK, 700)
+			c.Stroke(tip - 13.0, y + 66.0, tip + 13.0, y + 66.0, ink, 0.27, 3.0)
+			if on {
+				self.Spark(tip, y - 19.0, 11.0, GOLD, 1.0)
+			}
+			self.Link(Box(tip - 28.0, y, 56.0, 697.0 - y), client.STAT + home)
+		}
+		c.Fill(Box(x - 123.0, 679.0, 246.0, 134.0), 53.0, fill)
+		c.Fill(Box(x - 85.0, 792.0, 170.0, 51.0), 15.0, ink)
+		c.Fill(Box(x - 78.0, 799.0, 156.0, 36.0), 11.0, 0x5672a7)
+		c.Dot(x, 746.0, 30.0, 0x98b9ec, 1.0)
+		self.Text(if left { "左" } else { "右" }, x, 745.0, 24, 0x324e85, 700)
+		self.Link(Center(ex, 664.0, 62.0, 62.0), client.STAT + model.KeyIndex(" "))
+	}
+
+	fun Guide(self) {
+		let s = self.s
+		let k = if s.hot >= client.STAT { s.hot - client.STAT } else { s.focus }
+		self.Space(false)
+		self.RoundButton(client.BACK, 65.0, 62.0)
+		self.Left("指法小课堂", 120.0, 60.0, 35, WHITE, 800)
+		self.Text("试着按键或点击屏幕键盘，这里不计时、不计错", 823.0, 62.0, 23, MUTED, 500)
+		self.Chip(Box(1311.0, 38.0, 226.0, 50.0), client.HELP, "F3  返回", true)
+		self.LearnRow(model.TOP, 224.0, 133.0, k)
+		self.LearnRow(model.HIGH, 344.0, 204.0, k)
+		self.LearnRow(model.HOME, 364.0, 275.0, k)
+		self.LearnRow(model.LOW, 404.0, 346.0, k)
+		self.LearnKey(model.KeyIndex(" "), Box(565.0, 417.0, 470.0, 44.0), k)
+		self.Glove(364.0, true, k)
+		self.Glove(1236.0, false, k)
+		self.Text(model.KeyName(k), 800.0, 555.0, if k == 47 { 66 } else { 82 }, GOLD, 800)
+		self.Text(model.FingerName(k), 800.0, 641.0, 34, WHITE, 700)
+		self.Text("金色标出的手指负责这个键", 800.0, 712.0, 22, MUTED, 500)
+		self.Text("敲完回到手套上标出的基准键", 800.0, 752.0, 22, MUTED, 500)
+		self.Text("两只拇指都可以按空格", 800.0, 808.0, 20, MINT, 600)
+	}
+}

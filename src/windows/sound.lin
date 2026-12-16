@@ -1,0 +1,78 @@
+//! 启动时合成一组短音。缓存保留到异步播放完全停止，不占用外部音频文件。
+@file:Unsafe
+
+import std.ffi
+import src.client
+
+@Extern("PlaySoundW", lib: "winmm")
+fun playSound(wav: I64, module: I64, flags: U32) -> I32
+
+const RATE: I64 = 22050
+
+struct Sounds {
+	clips: List[I64]
+	silence: Bool = false
+	next: F64 = 0.0
+}
+
+fun MakeClip(id: I64) -> I64 {
+	let length = client.ClipLength(id)
+	let count = (length * RATE as F64) as I64
+	let storage = ffi.AllocBytes(44 + count * 2)
+	if storage as I64 == 0 { return 0 }
+	// RIFF/WAVE，PCM 单声道，16 位小端。
+	let words = storage as *U32
+	words[0] = 0x46464952
+	words[1] = (36 + count * 2) as U32
+	words[2] = 0x45564157
+	words[3] = 0x20746d66
+	words[4] = 16
+	words[5] = 0x00010001
+	words[6] = RATE as U32
+	words[7] = (RATE * 2) as U32
+	words[8] = 0x00100002
+	words[9] = 0x61746164
+	words[10] = (count * 2) as U32
+	let pcm = storage as *I16
+	for i in 0..count {
+		let time = i as F64 / RATE as F64
+		pcm[22 + i] = (client.Tone(id, time, length) * 2800.0) as I16
+	}
+	storage as I64
+}
+
+fun NewSounds() -> ^Sounds {
+	let clips: List[I64] = []
+	clips.Push(0)
+	for id in client.CLICK..client.BOOST + 1 {
+		clips.Push(MakeClip(id))
+	}
+	box Sounds{ clips: clips }
+}
+
+fun DisposeSounds(sounds: ^Sounds) {
+	_ = playSound(0, 0, 0)
+	for address in sounds.clips {
+		if address != 0 {
+			ffi.Free(address as *ffi.CVoid)
+		}
+	}
+}
+
+fun Play(s: ^client.Session, sounds: ^Sounds) {
+	let id = s.cue
+	s.cue = 0
+	if !s.options.sound {
+		if !sounds.silence {
+			_ = playSound(0, 0, 0)
+		}
+		sounds.silence = true
+		return
+	}
+	sounds.silence = false
+	if id <= 0 || id >= sounds.clips.Len() || sounds.clips[id] == 0 { return }
+	if s.elapsed as F64 / 1000.0 < sounds.next && id == client.HIT { return }
+	// SND_MEMORY | SND_NODEFAULT | SND_ASYNC
+	_ = playSound(sounds.clips[id], 0, 7)
+	sounds.next = s.elapsed as F64 / 1000.0 + client.ClipLength(id)
+}

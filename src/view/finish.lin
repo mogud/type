@@ -1,0 +1,101 @@
+import core.math
+import src.course
+import src.assets
+import src.client
+import src.model
+import src.practice
+
+def Scene {
+	fun Paused(self) {
+		let s = self.s
+		self.Play()
+		s.targets.Clear()
+		self.c.Tint(Box(0.0, 0.0, 1600.0, 900.0), 0.0, 0x060a21, 0.78)
+		self.Panel(Box(503.0, 136.0, 594.0, 626.0), 39.0, false)
+		self.Sprite(assets.CAT, 800.0, 173.0, 169.0, 169.0)
+		self.Text(if s.rest >= 900000 { "休息一会儿吧" } else { "飞船已暂停" }, 800.0, 290.0, 44, WHITE, 700)
+		self.Text(s.round.lesson.title + "   ·   " + N(s.round.index) + " / " + N(s.round.lesson.cards.Len()) + " 组已完成", 800.0, 355.0, 23, MUTED, 600)
+		self.Button(Center(800.0, 446.0, 402.0, 68.0), client.RESUME, "继续练习", true)
+		self.Button(Center(800.0, 536.0, 402.0, 62.0), client.REPLAY, "重新开始", false)
+		self.Chip(Center(800.0, 626.0, 265.0, 51.0), client.LEAVE, "结束本次练习", false)
+		self.Text("进度会计入练习时间，完成后才能赢得星星", 800.0, 706.0, 19, FAINT, 500)
+	}
+
+	fun EndLine(self) -> String {
+		let r = self.s.round
+		let mode = r.lesson.mode
+		if mode == model.RAIN {
+			return "接住 " + N(r.index - r.lost) + " 颗流星，漏掉 " + N(r.lost) + " 颗    ·    " + N(r.Score()) + " 分"
+		}
+		if mode == model.RACE {
+			return if r.Rival() <= 1.0 { "你先冲过了终点！" } else { "跑完全程，下次再比一比！" } + "    " + N(r.Score()) + " 分"
+		}
+		if mode == model.CAFE {
+			return "完成 " + N(r.index) + " 份订单，收获 " + N(r.clean) + " 颗爱心    ·    " + N(r.Score()) + " 分"
+		}
+		if r.lesson.kind == model.CODE { return "模拟结果    " + r.Current().hint }
+		if r.wrong == 0 { return "全程没有打错，继续保持这个节奏！" }
+		if r.Accuracy() >= 95 {
+			return "准确率很高，下一次试试打得更连贯。"
+		}
+		let keys = practice.Weakest(r.stats, 2)
+		if keys.Len() > 0 {
+			return "下一次留意 " + model.KeyName(keys[0]) + " 键，用" + model.FingerName(keys[0]) + "轻轻按下。"
+		}
+		"放慢一点，先看清楚再敲。"
+	}
+
+	fun Result(self) {
+		let s = self.s
+		let r = s.round
+		let id = r.lesson.id
+		let stars = practice.StarsFor(r)
+		let score = if r.lesson.mode > 0 {
+			"挑战完成！"
+		} else if s.daily == 3 {
+			"每日航线完成！"
+		} else {
+			"到达目的地！"
+		}
+		self.Space(true)
+		self.RoundButton(client.BACK, 64.0, 59.0)
+		self.Logo(146.0, 59.0)
+		self.Wallet(1535.0, 59.0)
+		self.Ship(243.0, 345.0, 0.95, s.options.skin)
+		self.Globe(if id >= 0 && id < 36 { id / 4 } else { 6 }, 1353.0, 339.0, 217.0)
+		self.Panel(Box(392.0, 139.0, 816.0, 647.0), 39.0, false)
+		for i in 0..3 {
+			let d = if i == 1 { 124.0 } else { 92.0 }
+			let k = if s.options.motion { math.Clamp((s.age - i * 85) as F64 / 204.0, 0.0, 1.0) } else { 1.0 }
+			let dim = d * (0.74 + 0.26 * k)
+			self.a.Draw(self.c, assets.STAR, 651.0 + 149.0 * i as F64, if i == 1 { 144.0 } else { 179.0 }, dim * 2.12, dim * 2.12, if i < stars { math.Max(0.22, k) } else { 0.2 })
+		}
+		if s.options.motion && s.age < 1150 {
+			self.Confetti(800.0, 299.0, s.age as F64 / 1150.0, 48)
+		}
+		self.Text(score, 800.0, 291.0, 46, WHITE, 800)
+		let name = if s.daily > 0 { "每日航线 " + N(s.daily) + " / 3  ·  " + r.lesson.title } else { r.lesson.title }
+		self.Text(name + "    ·    获得 " + N(s.gain) + " 颗星星", 800.0, 354.0, 23, GOLD, 600)
+		self.Stats(435.0)
+		self.Text("用时  " + model.Clock(r.elapsed) + "      正确输入  " + N(r.count) + "      退格  " + N(r.backspaces) + "      最长连击  " + N(r.best), 800.0, 495.0, 21, MUTED, 500)
+		self.Text(self.EndLine(), 800.0, 566.0, 24, MINT, 600)
+		let next = if s.daily == 3 {
+			"返回首页"
+		} else if s.daily > 0 {
+			"下一站"
+		} else if id >= 0 && id < course.LEVELS - 1 {
+			"下一关"
+		} else if r.lesson.mode != 0 {
+			"返回游戏"
+		} else {
+			"返回"
+		}
+		self.Button(Center(636.0, 654.0, 282.0, 64.0), client.REPLAY, "再练一次", false)
+		self.Button(Center(956.0, 654.0, 288.0, 64.0), client.FORWARD, next, true)
+		if r.missed.Len() > 0 {
+			self.Chip(Center(800.0, 737.0, 281.0, 44.0), client.AGAIN, "只练错题  ·  " + N(r.missed.Len()) + " 组", false)
+		} else {
+			self.Text("按 Enter 继续", 800.0, 738.0, 19, FAINT, 500)
+		}
+	}
+}

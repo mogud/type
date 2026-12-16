@@ -1,0 +1,35 @@
+//! 预览通过与交互窗口相同的判定函数推进，使用独立的演示档案。
+import src.client
+import src.practice
+
+internal fun Sample() -> ^client.Session {
+	Flight(3)
+}
+
+fun Flight(chars: I64) -> ^client.Session {
+	let s = client.New()
+	for lesson in s.lessons {
+		if lesson.id == 14 {
+			s.round = practice.Begin(lesson)
+		}
+	}
+	s.page = client.PLAY
+	s.time = 1.1
+	s.profile.stars = 320
+	let r = s.round
+	for i in 0..7 {
+		if i == 6 {
+			_ = practice.Type(r, "a")
+		}
+		for ch in r.Current().chars {
+			practice.Tick(r, 456)
+			_ = practice.Type(r, ch)
+		}
+	}
+	for i in 0..chars {
+		practice.Tick(r, 456)
+		_ = practice.Type(r, r.Next())
+	}
+	practice.Tick(r, 218)
+	s
+}

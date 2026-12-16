@@ -1,0 +1,232 @@
+//! 统计只保存按键汇总、课程序号和逐日合计，不保存孩子的输入原文。
+import core.math
+import src.model
+import src.course
+
+internal struct Day {
+	internal date: I64 = 0
+	internal ms: I64 = 0
+	internal right: I64 = 0
+	internal wrong: I64 = 0
+	internal rounds: I64 = 0
+	internal backspaces: I64 = 0
+	internal best: I64 = 0
+}
+
+internal struct Profile {
+	internal options: ^model.Options
+	internal stats: List[^KeyStat]
+	internal history: List[^Day]
+	internal levels: List[I64]
+	internal scores: List[I64]
+	internal stars: I64 = 0
+	internal rounds: I64 = 0
+	internal combo: I64 = 0
+	internal right: I64 = 0
+	internal wrong: I64 = 0
+	internal perfect: I64 = 0
+	internal totalMs: I64 = 0
+	internal last: I64 = 0
+	internal streak: I64 = 0
+	internal games: I64 = 0
+	internal custom: String = ""
+}
+
+internal fun EmptyProfile() -> ^Profile {
+	let history: List[^Day] = []
+	let levels: List[I64] = []
+	for _ in 0..course.LEVELS {
+		levels.Push(0)
+	}
+	let scores: List[I64] = [0, 0, 0]
+	box Profile{
+		options: box model.Options{}
+		stats: NewStats()
+		history: history
+		levels: levels
+		scores: scores
+	}
+}
+
+internal fun DateOf(p: ^Profile, date: I64) -> ^Day {
+	for d in p.history {
+		if d.date == date { return d }
+	}
+	box Day{ date: date }
+}
+
+internal fun Completed(p: ^Profile, start: I64, n: I64) -> I64 {
+	var result = 0
+	for i in start..start + n {
+		if p.levels[i] > 0 {
+			result += 1
+		}
+	}
+	result
+}
+
+internal fun Suggested(p: ^Profile) -> I64 {
+	for i in 0..course.LEVELS {
+		if p.levels[i] == 0 { return i }
+	}
+	for i in 0..course.LEVELS {
+		if p.levels[i] < 3 { return i }
+	}
+	14
+}
+
+internal fun StarsFor(r: ^Round) -> I64 {
+	if !r.Done() { return 0 }
+	if r.Accuracy() >= 95 && r.lost == 0 { return 3 }
+	if r.Accuracy() >= 80 && r.lost <= 2 { return 2 }
+	1
+}
+
+internal fun Record(p: ^Profile, r: ^Round, date: I64, finished: Bool) -> I64 {
+	if !r.Started() || r.recorded { return 0 }
+	r.recorded = true
+	let today = DateOf(p, date)
+	if today.right + today.wrong == 0 {
+		let history: List[^Day] = []
+		for d in p.history {
+			if d.date >= date - 29 && d.date < date {
+				history.Push(d)
+			}
+		}
+		history.Push(today)
+		p.history = history
+		p.streak = if p.last == date - 1 { p.streak + 1 } else { 1 }
+		p.last = date
+	}
+	today.ms += r.elapsed
+	today.right += r.right
+	today.wrong += r.wrong
+	today.best = math.MaxI64(today.best, r.best)
+	today.backspaces += r.backspaces
+	p.right += r.right
+	p.wrong += r.wrong
+	p.totalMs += r.elapsed
+	p.combo = math.MaxI64(p.combo, r.best)
+	for i in 0..r.stats.Len() {
+		let a = p.stats[i]
+		let b = r.stats[i]
+		a.hits += b.hits
+		a.misses += b.misses
+		a.delay += b.delay
+		a.samples += b.samples
+	}
+	if !finished || !r.Done() { return 0 }
+	today.rounds += 1
+	p.rounds += 1
+	if r.wrong == 0 && r.lost == 0 {
+		p.perfect += 1
+	}
+	let medal = StarsFor(r)
+	var gain = medal * 4
+	let id = r.lesson.id
+	if id >= 0 && id < course.LEVELS {
+		if p.levels[id] == 0 {
+			gain += 5
+		}
+		p.levels[id] = math.MaxI64(p.levels[id], medal)
+	}
+	if r.lesson.mode > 0 {
+		p.games += 1
+		let i = r.lesson.mode - 1
+		p.scores[i] = math.MaxI64(p.scores[i], r.Score())
+	}
+	p.stars += gain
+	gain
+}
+
+internal fun SkinCost(i: I64) -> I64 {
+	if i == 1 { return 40 }
+	if i == 2 { return 120 }
+	0
+}
+
+internal fun KeyDelay(k: ^KeyStat) -> I64 {
+	if k.samples == 0 { return 0 }
+	k.delay / k.samples
+}
+
+internal fun KeyAccuracy(k: ^KeyStat) -> I64 {
+	if k.hits + k.misses == 0 { return 0 }
+	k.hits * 100 / (k.hits + k.misses)
+}
+
+internal fun Priority(k: ^KeyStat) -> I64 {
+	if k.hits + k.misses == 0 { return 0 }
+	let risk = k.misses * 9000 / (k.hits + k.misses + 4)
+	let lag = if k.samples >= 2 { math.MaxI64(0, KeyDelay(k) - 450) } else { 0 }
+	risk + math.MinI64(2000, lag)
+}
+
+internal fun Weakest(stats: List[^KeyStat], limit: I64) -> List[I64] {
+	let keys: List[I64] = []
+	for _ in 0..limit {
+		var best = -1
+		var score = 0
+		for i in 0..stats.Len() {
+			let v = Priority(stats[i])
+			if v <= score { continue }
+			var used = false
+			for x in keys {
+				if x == i {
+					used = true
+				}
+			}
+			if !used {
+				best = i
+				score = v
+			}
+		}
+		if best < 0 { break }
+		keys.Push(best)
+	}
+	keys
+}
+
+internal fun Review(stats: List[^KeyStat]) -> model.Lesson {
+	let keys = Weakest(stats, 5)
+	if keys.Len() == 0 {
+		keys.Push(model.KeyIndex("f"))
+		keys.Push(model.KeyIndex("j"))
+	}
+	let cards: List[model.Card] = []
+	for i in 0..12 {
+		let key = keys[i % keys.Len()]
+		let a = model.KeyAt(key)
+		let b = model.KeyAt(keys[(i + 1) % keys.Len()])
+		let target = if i < 4 {
+			a
+		} else if i < 8 {
+			a + b
+		} else {
+			"f" + a + b + "j"
+		}
+		cards.Push(model.Target(target, model.FingerName(key) + "  ·  " + model.KeyName(key)))
+	}
+	model.Lesson{
+		id: course.WEAK
+		title: "指法加油站"
+		kind: model.KEYS
+		cards: cards
+		guide: "慢一点，把不熟悉的键练准。"
+	}
+}
+
+internal fun Retry(r: ^Round) -> model.Lesson {
+	let cards: List[model.Card] = []
+	for i in r.missed {
+		cards.Push(r.lesson.cards[i])
+	}
+	if cards.Len() == 0 { return r.lesson }
+	model.Lesson{
+		id: course.AGAIN
+		title: "再试一次"
+		kind: r.lesson.kind
+		cards: cards
+		guide: r.lesson.guide
+	}
+}

@@ -1,0 +1,54 @@
+//! 按美式 QWERTY 键盘的物理位置统一提示、指法、统计和复习题。
+import std.strings
+
+internal const TOP: String = "`1234567890-="
+internal const HIGH: String = "qwertyuiop[]\\"
+internal const HOME: String = "asdfghjkl;'"
+internal const LOW: String = "zxcvbnm,./"
+internal const PLAIN: String = "`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./ "
+internal const SHIFTED: String = "~!@#$%^&*()_+QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>? "
+internal const FINGERS: String = "001233445677701233445677770123344567701233445678"
+
+internal fun KeyIndex(ch: String) -> I64 {
+	if ch.Len() != 1 { return -1 }
+	let b = ch.ByteAt(0)
+	for i in 0..PLAIN.Len() {
+		if PLAIN.ByteAt(i) == b || SHIFTED.ByteAt(i) == b { return i }
+	}
+	-1
+}
+
+internal fun KeyAt(i: I64) -> String {
+	if i < 0 || i >= PLAIN.Len() { return "" }
+	PLAIN.Slice(i, i + 1)
+}
+
+internal fun Shift(ch: String) -> Bool {
+	ch.Len() == 1 && ch != " " && SHIFTED.IndexOf(ch) >= 0
+}
+
+internal fun KeyName(i: I64) -> String {
+	let key = KeyAt(i)
+	if key == " " { return "空格" }
+	key.ToUpper()
+}
+
+internal fun Finger(i: I64) -> I64 {
+	if i < 0 || i >= FINGERS.Len() { return -1 }
+	FINGERS.ByteAt(i) as I64 - 48
+}
+
+internal fun FingerName(i: I64) -> String {
+	match Finger(i) {
+		0 => "左手小指"
+		1 => "左手无名指"
+		2 => "左手中指"
+		3 => "左手食指"
+		4 => "右手食指"
+		5 => "右手中指"
+		6 => "右手无名指"
+		7 => "右手小指"
+		8 => "大拇指"
+		_ => ""
+	}
+}

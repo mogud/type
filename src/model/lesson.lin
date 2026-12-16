@@ -1,0 +1,53 @@
+//! 内容与玩法解耦。每张卡只有一个目标和一行解释，键盘练习、朗读和错题复习共用。
+internal const KEYS: I64 = 0
+internal const WORDS: I64 = 1
+internal const PINYIN: I64 = 2
+internal const HANZI: I64 = 3
+internal const TEXT: I64 = 4
+internal const CODE: I64 = 5
+internal const BLIND: I64 = 6
+
+internal const FLIGHT: I64 = 0
+internal const RAIN: I64 = 1
+internal const RACE: I64 = 2
+internal const CAFE: I64 = 3
+
+internal struct Card {
+	internal text: String
+	internal hint: String
+	internal chars: List[String]
+	internal ime: Bool
+	internal meal: I64 = -1
+}
+
+internal fun Target(text: String, hint: String) -> Card {
+	Card{
+		text: text
+		hint: hint
+		chars: Glyphs(text)
+		ime: WideText(text)
+	}
+}
+
+internal struct Lesson {
+	internal id: I64
+	internal title: String
+	internal guide: String
+	internal kind: I64
+	internal cards: List[Card]
+	internal mode: I64 = 0
+}
+
+def Lesson {
+	internal fun HasSymbols(self) -> Bool {
+		for card in self.cards {
+			for ch in card.chars {
+				let i = KeyIndex(ch)
+				if i >= 0 && (Shift(ch) || i < 13 || i >= 23 && i <= 25 || i == 35 || i == 36 || i >= 44 && i < 47) {
+					return true
+				}
+			}
+		}
+		false
+	}
+}

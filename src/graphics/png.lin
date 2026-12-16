@@ -1,0 +1,88 @@
+//! 使用 WIC 将离屏 Direct2D 画布编码成 PNG。
+@file:Unsafe
+
+import std.ffi
+import src.platform
+
+@Extern("CoCreateInstance", lib: "ole32")
+fun comNew(clsid: *U32, outer: I64, context: U32, iid: *U32, out: *I64) -> I32
+
+internal struct Image {
+	wic: I64
+	bitmap: I64
+	internal canvas: Canvas
+	w: I64
+	h: I64
+}
+
+internal fun Bitmap(dev: Device, w: I64, h: I64) -> Image {
+	let cls: Array[U32, 4] = [0xcacaf262, 0x46159370, 0x559f3ba1, 0x0a4cda39]
+	let iid: Array[U32, 4] = [0xec5ec8a9, 0x4314c395, 0xd754779c, 0x70ff35a9]
+	let bgra: Array[U32, 4] = [0x6fddc324, 0x4bfe4e03, 0x773d85b1, 0x10c98d76]
+	var wic: I64 = 0
+	var bitmap: I64 = 0
+	var rt: I64 = 0
+	if comNew(cls.AsPtr(), 0, 1, iid.AsPtr(), &wic) >= 0 {
+		let create = Method(wic, 17) as ffi.CFunc[(I64, U32, U32, *U32, I32, *I64) -> I32]
+		if create.Call(wic, w as U32, h as U32, bgra.AsPtr(), 1, &bitmap) >= 0 {
+			let props = TargetProps{ format: 87; alpha: 1 }
+			let render = Method(dev.factory, 13) as ffi.CFunc[(I64, I64, *TargetProps, *I64) -> I32]
+			_ = render.Call(dev.factory, bitmap, &props, &rt)
+		}
+	}
+	Image{
+		wic: wic
+		bitmap: bitmap
+		canvas: Surface(dev, rt)
+		w: w
+		h: h
+	}
+}
+
+def Image {
+	internal fun Dispose(self) {
+		self.canvas.Dispose()
+		Release(self.bitmap)
+		Release(self.wic)
+	}
+
+	internal fun Save(self, name: String) -> Bool {
+		var path: Array[U16, 1024] = Array.Zero()
+		if platform.Wide(name, path.AsPtr(), 1024) <= 0 { return false }
+		self.SavePath(path.AsPtr())
+	}
+
+	internal fun SavePath(self, path: *U16) -> Bool {
+		if self.bitmap == 0 { return false }
+		let png: Array[U32, 4] = [0x1b7cfaf4, 0x473c713f, 0x3761cdbb, 0xafae5f42]
+		var fmt: Array[U32, 4] = [0x6fddc324, 0x4bfe4e03, 0x773d85b1, 0x0fc98d76]
+		var stream: I64 = 0
+		var encoder: I64 = 0
+		var frame: I64 = 0
+		let newStream = Method(self.wic, 14) as ffi.CFunc[(I64, *I64) -> I32]
+		if newStream.Call(self.wic, &stream) < 0 { return false }
+		defer Release(stream)
+		let open = Method(stream, 15) as ffi.CFunc[(I64, *U16, U32) -> I32]
+		if open.Call(stream, path, 0x40000000) < 0 { return false }
+		let newEncoder = Method(self.wic, 8) as ffi.CFunc[(I64, *U32, I64, *I64) -> I32]
+		if newEncoder.Call(self.wic, png.AsPtr(), 0, &encoder) < 0 { return false }
+		defer Release(encoder)
+		let init = Method(encoder, 3) as ffi.CFunc[(I64, I64, I32) -> I32]
+		if init.Call(encoder, stream, 2) < 0 { return false }
+		let newFrame = Method(encoder, 10) as ffi.CFunc[(I64, *I64, I64) -> I32]
+		if newFrame.Call(encoder, &frame, 0) < 0 { return false }
+		defer Release(frame)
+		let start = Method(frame, 3) as ffi.CFunc[(I64, I64) -> I32]
+		let size = Method(frame, 4) as ffi.CFunc[(I64, U32, U32) -> I32]
+		let format = Method(frame, 6) as ffi.CFunc[(I64, *U32) -> I32]
+		let write = Method(frame, 11) as ffi.CFunc[(I64, I64, I64) -> I32]
+		let closeFrame = Method(frame, 12) as ffi.CFunc[(I64) -> I32]
+		let commit = Method(encoder, 11) as ffi.CFunc[(I64) -> I32]
+		if start.Call(frame, 0) < 0 { return false }
+		if size.Call(frame, self.w as U32, self.h as U32) < 0 { return false }
+		if format.Call(frame, fmt.AsPtr()) < 0 { return false }
+		if write.Call(frame, self.bitmap, 0) < 0 { return false }
+		if closeFrame.Call(frame) < 0 { return false }
+		commit.Call(encoder) >= 0
+	}
+}

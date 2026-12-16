@@ -1,0 +1,268 @@
+import src.model
+import src.practice
+import src.course
+
+internal fun Act(s: ^Session, id: I64) {
+	if id <= 0 { return }
+	s.cue = CLICK
+	if id >= STAT && id < STAT + model.PLAIN.Len() {
+		s.focus = id - STAT
+		return
+	}
+	if id >= PILOT && id < PILOT + 3 {
+		Select(s, id - PILOT)
+		return
+	}
+	if id >= GOAL && id < GOAL + 3 {
+		s.options.goal = (id - GOAL + 1) * 5
+		Persist(s)
+		return
+	}
+	if id >= MODE && id < MODE + 3 {
+		s.options.difficulty = id - MODE
+		Persist(s)
+		return
+	}
+	if id >= SKIN && id < SKIN + 3 {
+		let n = id - SKIN
+		let need = practice.SkinCost(n) - s.profile.stars
+		if need > 0 {
+			Notice(s, "再收集 " + model.Number(need) + " 颗星星就能解锁")
+			return
+		}
+		s.options.skin = n
+		Persist(s)
+		s.cue = BOOST
+		return
+	}
+	if id > MINI && id <= MINI + 3 {
+		s.daily = 0
+		Game(s, id - MINI)
+		return
+	}
+	if id >= LEVEL && id < LEVEL + s.lessons.Len() {
+		s.daily = 0
+		Start(s, s.lessons[id - LEVEL])
+		return
+	}
+	if id >= WORLD && id < WORLD + course.WORLDS {
+		s.chapter = id - WORLD
+		return
+	}
+	if id >= PAGE && id < PAGE + 10 {
+		Page(s, id - PAGE)
+		return
+	}
+	match id {
+		_ if id == HELP => {
+			if s.page == GUIDE {
+				Back(s)
+				return
+			}
+			if s.page != PLAY && s.page != HOME && s.page != MAP { return }
+			s.guideFrom = s.page
+			Change(s, GUIDE)
+			let k = model.KeyIndex(s.round.Next())
+			s.focus = if s.guideFrom == PLAY && k >= 0 { k } else { model.KeyIndex("f") }
+		}
+		_ if id == BACK => Back(s)
+		_ if id == START => {
+			s.daily = 0
+			Start(s, s.lessons[practice.Suggested(s.profile)])
+		}
+		_ if id == TRAIN => Mission(s, 1)
+		_ if id == HOLD => Pause(s)
+		_ if id == RESUME => {
+			if s.page == PAUSE {
+				if s.rest >= 900000 {
+					s.rest = 0
+				}
+				Change(s, PLAY)
+			}
+		}
+		_ if id == LEAVE => Leave(s)
+		_ if id == REPLAY => Replay(s)
+		_ if id == FORWARD => Forward(s)
+		_ if id == WEAK => {
+			s.daily = 0
+			Start(s, practice.Review(s.profile.stats))
+		}
+		_ if id == AGAIN => {
+			s.daily = 0
+			Start(s, practice.Retry(s.round))
+		}
+		_ if id == READ => ReadWord(s)
+		_ if id == PREV => {
+			s.chapter = (s.chapter + 8) % 9
+		}
+		_ if id == NEXT => {
+			s.chapter = (s.chapter + 1) % 9
+		}
+		_ if id == PASTE => {
+			s.request = PASTE
+		}
+		_ if id == FILE => {
+			s.request = FILE
+		}
+		_ if id == EXPAND => {
+			s.request = EXPAND
+		}
+		_ if id == IMPORT => {
+			if s.packed.error != "" {
+				Notice(s, "请先粘贴内容或选择一份文本文件")
+				return
+			}
+			if s.pending {
+				s.profile.custom = s.packed.raw
+				s.pending = false
+				Persist(s)
+			}
+			s.daily = 0
+			Start(s, s.packed.lesson)
+		}
+		_ if id == RESET_IMPORT => {
+			s.packed = course.Parse(s.profile.custom)
+			s.pending = false
+		}
+		_ if id == DELETE_IMPORT => {
+			if s.focus == DELETE_IMPORT {
+				s.profile.custom = ""
+				s.packed = course.Parse("")
+				s.pending = false
+				s.focus = -1
+				Persist(s)
+				Notice(s, "已清除本档案的自选材料")
+			} else {
+				s.focus = DELETE_IMPORT
+				Notice(s, "再点一次，清除本档案的自选材料")
+			}
+		}
+		_ if id == MUTE => Toggle(s, SOUND)
+		_ if id == HINT => Toggle(s, ASSIST)
+		_ => Toggle(s, id)
+	}
+}
+
+fun Toggle(s: ^Session, id: I64) {
+	let o = s.options
+	if id == SOUND {
+		o.sound = !o.sound
+		if !o.sound {
+			s.stopVoice = true
+			s.speech = ""
+		}
+	} else if id == MOTION {
+		o.motion = !o.motion
+	} else if id == VOICE {
+		o.voice = !o.voice
+		if o.voice {
+			o.sound = true
+		}
+	} else if id == KEYS {
+		o.keyboard = !o.keyboard
+	} else if id == ASSIST {
+		o.hints = !o.hints
+	} else {
+		return
+	}
+	Persist(s)
+}
+
+internal fun Key(s: ^Session, key: I64, ctrl: Bool) {
+	if key == 27 {
+		Act(s, BACK)
+		return
+	}
+	if key == 122 {
+		Act(s, EXPAND)
+		return
+	}
+	if key == 114 || key == 13 && s.page == GUIDE {
+		Act(s, HELP)
+		return
+	}
+	if key == 86 && ctrl && s.page == CUSTOM {
+		Act(s, PASTE)
+		return
+	}
+	if s.page == PLAY {
+		if key == 8 {
+			practice.Backspace(s.round)
+		}
+		if key == 113 {
+			Act(s, READ)
+		}
+		if key == 112 {
+			Act(s, HINT)
+		}
+		return
+	}
+	if s.page == MAP {
+		if key == 37 {
+			Act(s, PREV)
+		}
+		if key == 39 {
+			Act(s, NEXT)
+		}
+		if key >= 49 && key <= 52 {
+			Act(s, LEVEL + s.chapter * 4 + key - 49)
+		}
+	}
+	if s.page == GAMES && key >= 49 && key <= 51 {
+		Act(s, MINI + key - 48)
+		return
+	}
+	if s.page == HOME && key >= 49 && key <= 53 {
+		let pages: List[I64] = [MAP, GAMES, CUSTOM, REPORT, DOCK]
+		Page(s, pages[key - 49])
+		return
+	}
+	if key == 13 {
+		match s.page {
+			_ if s.page == HOME => Act(s, START)
+			_ if s.page == PAUSE => Act(s, RESUME)
+			_ if s.page == RESULT => Act(s, FORWARD)
+			_ if s.page == MAP => Act(s, LEVEL + s.chapter * 4)
+			_ if s.page == CUSTOM => Act(s, IMPORT)
+			_ if s.page == GAMES => Act(s, MINI + 1)
+			_ if s.page == REPORT => Act(s, WEAK)
+			_ => Back(s)
+		}
+	}
+}
+
+internal fun Move(s: ^Session, x: F64, y: F64) {
+	s.hot = Hit(s, x, y)
+}
+
+internal fun Press(s: ^Session, x: F64, y: F64) {
+	Move(s, x, y)
+	s.down = s.hot
+}
+
+internal fun Release(s: ^Session, x: F64, y: F64) {
+	let id = s.down
+	s.down = 0
+	Move(s, x, y)
+	if id == s.hot {
+		Act(s, id)
+	}
+}
+
+internal struct Viewport {
+	internal x: F64
+	internal y: F64
+	internal scale: F64
+}
+
+internal fun Fit(w: I64, h: I64) -> Viewport {
+	let u = w as F64 / 1600.0
+	let v = h as F64 / 900.0
+	let k = if u < v { u } else { v }
+	let scale = if k > 0.0 { k } else { 1.0 }
+	Viewport{
+		x: (w as F64 - 1600.0 * scale) * 0.5
+		y: (h as F64 - 900.0 * scale) * 0.5
+		scale: scale
+	}
+}

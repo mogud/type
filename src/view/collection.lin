@@ -1,0 +1,111 @@
+import core.math
+import src.assets
+import src.client
+import src.course
+import src.practice
+import src.model
+
+def Scene {
+	fun Dock(self) {
+		let s = self.s
+		let p = s.profile
+		self.Space(false)
+		self.Nav("飞船机库", "星星达到目标就能换装，换装不会消耗星星")
+		let names: List[String] = ["日落橘", "极光绿", "星云紫"]
+		for i in 0..3 {
+			let id = client.SKIN + i
+			let cost = practice.SkinCost(i)
+			let worn = s.options.skin == i
+			let open = p.stars >= cost
+			let r = Box(92.0 + i as F64 * 481.0, 148.0, 452.0, 364.0)
+			self.Panel(r, 30.0, self.Hot(id) || worn)
+			self.Link(r, id)
+			self.c.Glow(r.Cx(), 284.0, 215.0, 158.0, if i == 0 {
+				0xff8b60
+			} else if i == 1 {
+				0x49fbee
+			} else {
+				0xc285ff
+			}, 0.31)
+			self.Sprite(assets.SHIP + i, r.Cx(), 257.0 + 5.0 * math.Sin(self.t * 1.6 + i as F64), 242.0, 211.0)
+			self.Text(names[i], r.Cx(), 382.0, 29, WHITE, 700)
+			self.Chip(Center(r.Cx(), 450.0, 244.0, 49.0), id, if worn {
+				"正在使用"
+			} else if open {
+				"换上涂装"
+			} else {
+				N(cost) + " 颗星星解锁"
+			}, worn)
+		}
+		let titles: List[String] = ["首次起航", "一气呵成", "精准驾驶", "时间旅客", "游戏达人", "星际领航员"]
+		let goals: List[String] = ["完成 1 轮", "连续打对 20 次", "整轮零失误", "累计 30 分钟", "完成 5 次游戏", "完成全部关卡"]
+		let earned: List[Bool] = [p.rounds > 0, p.combo >= 20, p.perfect > 0, p.totalMs >= 1800000, p.games >= 5, practice.Completed(p, 0, course.LEVELS) == course.LEVELS]
+		var count = 0
+		for value in earned {
+			if value {
+				count += 1
+			}
+		}
+		self.Left("我的勋章", 97.0, 576.0, 29, WHITE, 700)
+		self.Right(N(count) + " / 6", 1501.0, 576.0, 22, MINT, 600)
+		self.Panel(Box(92.0, 620.0, 1414.0, 199.0), 30.0, false)
+		for j in 0..6 {
+			let x = 211.0 + 235.0 * j as F64
+			self.a.Draw(self.c, assets.ICON + 4, x, 676.0, 80.0, 80.0, if earned[j] { 1.0 } else { 0.27 })
+			self.Text(titles[j], x, 737.0, 22, if earned[j] { GOLD } else { MUTED }, 700)
+			self.Text(goals[j], x, 777.0, 18, MUTED, 500)
+		}
+	}
+
+	fun Custom(self) {
+		let s = self.s
+		self.Space(false)
+		self.Nav("自选练习", "可以拖入文件、点击选择，或用 Ctrl + V 粘贴")
+		self.Panel(Box(94.0, 153.0, 577.0, 625.0), 30.0, false)
+		self.Sprite(assets.ICON + 2, 183.0, 240.0, 101.0, 101.0)
+		self.Left("放入学习材料", 262.0, 220.0, 31, WHITE, 700)
+		self.Left("纯文本 TXT 或 TSV", 263.0, 265.0, 21, MUTED, 500)
+		self.Left("每行一道题，英文和中文都可以。", 145.0, 331.0, 22, WHITE, 600)
+		self.Left("单词和释义之间用 Tab 键分隔。", 145.0, 378.0, 22, WHITE, 600)
+		self.c.Tint(Box(145.0, 420.0, 475.0, 133.0), 17.0, DEEP, 0.89)
+		self.Left("planet", 175.0, 462.0, 23, MINT, 600)
+		self.Left("行星", 377.0, 462.0, 22, MUTED, 500)
+		self.Left("今天，我们一起去看星星！", 175.0, 514.0, 22, WHITE, 500)
+		self.Button(Box(145.0, 598.0, 225.0, 63.0), client.FILE, "选择文件", false)
+		self.Button(Box(391.0, 598.0, 229.0, 63.0), client.PASTE, "粘贴文本", false)
+		self.Text("UTF-8  ·  32 KB 以内  ·  最多 120 题，每题 80 字", 380.0, 720.0, 18, FAINT, 500)
+		self.Panel(Box(704.0, 153.0, 802.0, 625.0), 30.0, false)
+		let cards = s.packed.lesson.cards
+		let n = cards.Len()
+		self.Left(if s.pending { "材料预览" } else { "我的材料" }, 753.0, 216.0, 31, WHITE, 700)
+		self.Right(N(n) + " 道题", 1455.0, 218.0, 22, MINT, 600)
+		if n == 0 {
+			self.Sprite(assets.CAT, 1105.0, 403.0 + 5.0 * math.Sin(self.t * 1.3), 216.0, 216.0)
+			self.Text("把喜欢的单词或文章放到这里吧", 1105.0, 557.0, 26, WHITE, 700)
+			self.Text("保存后就能随时回来练习", 1105.0, 612.0, 21, MUTED, 500)
+		} else {
+			for j in 0..math.MinI64(n, 5) {
+				let y = 295.0 + 61.0 * j as F64
+				let card = cards[j]
+				self.Left(N(j + 1), 753.0, y, 19, FAINT, 500)
+				let limit = if card.hint != "" { 16 } else { 26 }
+				self.Left(model.Short(card.text, limit), 812.0, y, 22, WHITE, 600)
+				self.Right(model.Short(card.hint, 10), 1457.0, y, 19, MUTED, 500)
+				self.c.Line(751.0, y + 31.0, 1457.0, y + 31.0, FAINT, 0.21, 1.0)
+			}
+			if n > 5 {
+				self.Text("还有 " + N(n - 5) + " 道题", 1105.0, 619.0, 19, MUTED, 500)
+			}
+			let clear = if s.pending {
+				"取消导入"
+			} else if s.focus == client.DELETE_IMPORT {
+				"确认清除"
+			} else {
+				"清除材料"
+			}
+			self.Chip(Box(758.0, 673.0, 188.0, 52.0), if s.pending { client.RESET_IMPORT } else { client.DELETE_IMPORT }, clear, false)
+			self.Button(Box(1148.0, 661.0, 309.0, 67.0), client.IMPORT, if s.pending { "保存并练习" } else { "开始练习" }, true)
+		}
+		self.Text("材料只保存在当前电脑的飞行员档案中。请勿导入个人隐私信息。", 800.0, 837.0, 19, MUTED, 500)
+	}
+}

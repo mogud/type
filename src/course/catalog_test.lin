@@ -1,0 +1,59 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.strings
+import std.testing
+import src.model
+
+@Test
+fun BuiltInLessons(t: ^testing.Test) {
+	let lessons = Catalog()
+	t.Equal(lessons.Len(), LEVELS)
+	var items = 0
+	for i in 0..lessons.Len() {
+		let l = lessons[i]
+		t.Equal(l.id, i)
+		t.Assert(l.cards.Len() >= 5)
+		t.Assert(l.guide.Len() > 0 && l.title.Len() > 0)
+		for card in l.cards {
+			items += 1
+			t.Assert(card.text.IsValidUtf8() && card.hint.IsValidUtf8())
+			t.Assert(card.chars.Len() > 0 && card.chars.Len() <= 80)
+			if !card.ime {
+				for ch in card.chars {
+					t.Assert(model.KeyIndex(ch) >= 0)
+				}
+			} else {
+				t.Equal(l.kind, model.HANZI)
+			}
+		}
+	}
+	t.Equal(items, 437)
+	t.Equal(lessons[14].cards[7].text, "planet")
+	t.Equal(lessons[14].cards[7].hint, "行星")
+	t.Assert(!lessons[14].HasSymbols())
+	t.Assert(lessons[17].HasSymbols())
+}
+
+@Test
+fun ImportChecks(t: ^testing.Test) {
+	let parsed = Parse("﻿abc\t英文\r\n\r\n 飞行员 \rhello, world!\n")
+	t.Equal(parsed.error, "")
+	t.Equal(parsed.lesson.cards.Len(), 3)
+	t.Equal(parsed.lesson.cards[0].hint, "英文")
+	t.Equal(parsed.lesson.cards[1].text, "飞行员")
+	t.Assert(parsed.lesson.cards[1].ime)
+	t.Assert(!parsed.lesson.cards[2].ime)
+	t.Equal(parsed.raw, """
+		abc	英文
+		飞行员
+		hello, world!
+		""")
+	t.Assert(Parse("").error != "")
+	t.Assert(Parse("word\t词\tmore").error != "")
+	t.Assert(Parse("南".Repeat(81)).error != "")
+	t.Assert(Parse("a\n".Repeat(121)).error != "")
+	t.Assert(Parse("z".Repeat(32769)).error != "")
+	t.Assert(Parse("语".Slice(0, 1)).error != "")
+	t.Assert(Parse("a\t" + "好".Repeat(51)).error != "")
+	t.Equal(Parse("🚀a中").lesson.cards[0].chars.Len(), 3)
+}

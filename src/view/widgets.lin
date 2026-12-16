@@ -1,0 +1,142 @@
+import core.math
+import src.model
+import src.assets
+import src.client
+
+const PANEL: I64 = 0x18234c
+const DEEP: I64 = 0x101935
+const FAINT: I64 = 0x97abd9
+
+def Scene {
+	fun Panel(self, r: model.Box, d: F64, active: Bool) {
+		let c = self.c
+		c.Tint(Box(r.x, r.y + 7.0, r.w, r.h), d, 0x080f2b, 0.55)
+		c.Tint(r, d, if active { 0x283c70 } else { PANEL }, 0.958)
+		c.Outline(r, d, if active { MINT } else { 0x94b8ff }, if active { 0.93 } else { 0.32 }, if active { 2.4 } else { 1.35 })
+	}
+
+	fun Chip(self, r: model.Box, id: I64, label: String, on: Bool) {
+		let active = self.Hot(id) || on
+		self.Link(r, id)
+		self.c.Tint(r, r.h / 2.0, if on { MINT } else { 0x92abff }, if on {
+			0.19
+		} else if active {
+			0.22
+		} else {
+			0.11
+		})
+		self.c.Outline(r, r.h / 2.0, if on { MINT } else { 0xabcaff }, if active { 0.75 } else { 0.25 }, 1.35)
+		self.Text(label, r.Cx(), r.Cy() - 1.0, 21, if on {
+			MINT
+		} else if active {
+			WHITE
+		} else {
+			0xd1daf7
+		}, 600)
+	}
+
+	fun Button(self, r: model.Box, id: I64, label: String, primary: Bool) {
+		let c = self.c
+		let hot = self.Hot(id)
+		let dy = if self.s.down == id {
+			4.0
+		} else if hot {
+			-2.0
+		} else {
+			0.0
+		}
+		let face = Box(r.x, r.y + dy, r.w, r.h)
+		self.Link(r, id)
+		let d = math.Min(22.0, r.h * 0.31)
+		c.Fill(Box(r.x, r.y + 5.0, r.w, r.h), d, if primary { 0x148d99 } else { 0x11183b })
+		if primary {
+			c.Glow(r.Cx(), r.Cy() + 10.0, r.w * 0.8, r.h * 1.18, MINT, 0.2)
+			c.Shade(face, d, model.Gradient(0xa4ffed, 0x75f8df, 0x60eed6, 0x51e7d4, 0x3ad4cc), true)
+			c.Outline(face, d, 0xc9fff1, 0.8, 1.8)
+			if hot {
+				c.Tint(face, d, WHITE, 0.14)
+			}
+		} else {
+			c.Shade(face, d, model.Gradient(0x425797, 0x3a4c85, 0x344780, 0x324578, 0x2c3b71), true)
+			if hot {
+				c.Tint(face, d, 0xa4bafc, 0.18)
+			}
+			c.Outline(face, d, 0x9ebaff, if hot { 0.93 } else { 0.46 }, 1.55)
+		}
+		let size = if r.h > 75.0 {
+			30
+		} else if r.h > 58.0 {
+			25
+		} else {
+			22
+		}
+		let color = if primary { 0x0e3852 } else { WHITE }
+		let arrow = primary && r.w > 210.0
+		self.Text(label, if arrow { face.Cx() - 13.0 } else { face.Cx() }, face.Cy() - 1.0, size, color, 700)
+		if arrow {
+			let cx = face.Cx() + c.Measure(label, size, 700) * 0.5 + 14.0
+			self.Arrow(cx, face.Cy(), 0.88, color)
+		}
+	}
+
+	fun Gear(self, x: F64, y: F64) {
+		let id = client.PAGE + client.SETTINGS
+		self.RoundButton(id, x, y)
+		let c = self.c
+		c.Ring(x, y, 10.0, 10.0, WHITE, 1.0, 3.8)
+		for i in 0..8 {
+			let a = math.TAU * i as F64 / 8.0
+			let dx = math.Cos(a)
+			let dy = math.Sin(a)
+			c.Stroke(x + dx * 10.5, y + dy * 10.5, x + dx * 13.7, y + dy * 13.7, WHITE, 1.0, 4.5)
+		}
+		c.Dot(x, y, 3.3, WHITE, 1.0)
+	}
+
+	fun Nav(self, title: String, sub: String) {
+		self.RoundButton(client.BACK, 65.0, 63.0)
+		self.Left(title, 118.0, 61.0, 35, WHITE, 800)
+		let x = 151.0 + self.c.Measure(title, 35, 800)
+		self.c.Line(x, 47.0, x, 79.0, FAINT, 0.48, 1.5)
+		self.Left(sub, x + 27.0, 63.0, 22, MUTED, 500)
+		self.Wallet(1384.0, 62.0)
+		self.RoundButton(client.MUTE, 1451.0, 62.0)
+		if self.s.page != client.SETTINGS {
+			self.Gear(1534.0, 62.0)
+		}
+	}
+
+	fun Globe(self, index: I64, x: F64, y: F64, diameter: F64) {
+		if index == 6 {
+			self.Sprite(assets.PLANET, x, y, diameter * 2.22, diameter * 1.896)
+		} else {
+			let id = if index < 6 { index } else { index - 1 }
+			self.Sprite(assets.WORLD + id, x, y, diameter * 1.62, diameter * 1.62)
+		}
+	}
+
+	fun Stars(self, x: F64, y: F64, count: I64, d: F64) {
+		for i in 0..3 {
+			let u = x + (i as F64 - 1.0) * d * 1.25
+			if i < count {
+				self.Star(u, y, d)
+			} else {
+				self.a.Draw(self.c, assets.STAR, u, y, d * 2.12, d * 2.12, 0.22)
+			}
+		}
+	}
+
+	fun Notice(self) {
+		let s = self.s
+		if s.life <= 0 {
+			if (s.blocked || s.readonly) && s.page != client.PLAY {
+				self.Text("本次练习暂未存档", 800.0, 866.0, 18, ROSE, 600)
+			}
+			return
+		}
+		let w = self.c.Measure(s.toast, 22, 600) + 74.0
+		let y = if s.page == client.PLAY { 122.0 } else { 842.0 }
+		self.Panel(Center(800.0, y, w, 56.0), 28.0, false)
+		self.Text(s.toast, 800.0, y - 1.0, 22, WHITE, 600)
+	}
+}

@@ -1,0 +1,183 @@
+//! 逐字判定和计时独立于墙钟、渲染帧率及输入法。暂停或未开始时不计时。
+import core.math
+import src.model
+
+internal struct KeyStat {
+	internal hits: I64 = 0
+	internal misses: I64 = 0
+	internal delay: I64 = 0
+	internal samples: I64 = 0
+}
+
+internal fun NewStats() -> List[^KeyStat] {
+	let out: List[^KeyStat] = []
+	for _ in 0..model.PLAIN.Len() {
+		out.Push(box KeyStat{})
+	}
+	out
+}
+
+internal struct Round {
+	internal lesson: model.Lesson
+	internal length: I64
+	internal recorded: Bool = false
+	internal level: I64 = 1
+	internal fall: I64 = 0
+	internal lost: I64 = 0
+	internal stats: List[^KeyStat]
+	internal full: Bool
+	internal index: I64 = 0
+	internal cursor: I64 = 0
+	internal elapsed: I64 = 0
+	internal last: I64 = 0
+	internal right: I64 = 0
+	internal wrong: I64 = 0
+	internal backspaces: I64 = 0
+	internal combo: I64 = 0
+	internal best: I64 = 0
+	internal streak: I64 = 0
+	internal currentErrors: I64 = 0
+	internal clean: I64 = 0
+	internal count: I64 = 0
+	internal feedback: I64 = 0
+	internal burst: I64 = 0
+	internal lastKey: I64 = -1
+	internal bad: Bool = false
+	internal missed: List[I64]
+}
+
+internal fun Begin(lesson: model.Lesson) -> ^Round {
+	let missed: List[I64] = []
+	var n = 0
+	for card in lesson.cards {
+		n += card.chars.Len()
+	}
+	box Round{
+		lesson: lesson
+		length: n
+		stats: NewStats()
+		full: lesson.HasSymbols()
+		missed: missed
+	}
+}
+
+def Round {
+	internal fun Done(self) -> Bool {
+		self.index >= self.lesson.cards.Len()
+	}
+
+	internal fun Started(self) -> Bool {
+		self.right + self.wrong > 0
+	}
+
+	internal fun Current(self) -> model.Card {
+		self.lesson.cards[math.MinI64(self.index, self.lesson.cards.Len() - 1)]
+	}
+
+	internal fun Next(self) -> String {
+		if self.Done() { return "" }
+		self.Current().chars[self.cursor]
+	}
+
+	internal fun Accuracy(self) -> I64 {
+		let n = self.right + self.wrong + self.lost
+		if n == 0 { return 100 }
+		(100 * self.right + n / 2) / n
+	}
+
+	internal fun Speed(self) -> I64 {
+		if self.elapsed < 1000 || self.count < 2 { return 0 }
+		let factor = if self.lesson.kind == model.HANZI { 60000 } else { 12000 }
+		(self.count - 1) * factor / self.elapsed
+	}
+
+	internal fun Progress(self) -> F64 {
+		if self.Done() { return 1.0 }
+		(self.index as F64 + self.cursor as F64 / self.Current().chars.Len() as F64) / self.lesson.cards.Len() as F64
+	}
+}
+
+internal fun Tick(r: ^Round, ms: I64) {
+	if ms <= 0 || r.Done() { return }
+	if r.Started() {
+		r.elapsed += ms
+		if r.lesson.mode == model.RAIN {
+			r.fall += ms
+			if r.fall >= r.Limit() {
+				Fall(r)
+			}
+		}
+	}
+	r.feedback = math.MaxI64(0, r.feedback - ms)
+	r.burst = math.MaxI64(0, r.burst - ms)
+}
+
+internal fun Backspace(r: ^Round) {
+	if r.Done() { return }
+	if r.bad {
+		r.bad = false
+		r.feedback = 0
+		r.backspaces += 1
+		return
+	}
+	if r.cursor == 0 { return }
+	r.backspaces += 1
+	r.cursor -= 1
+	r.count -= 1
+	r.combo = 0
+	r.last = r.elapsed
+	r.feedback = 0
+}
+
+internal fun Type(r: ^Round, ch: String) -> Bool {
+	if r.Done() || ch.Len() == 0 { return false }
+	let goal = r.Next()
+	let key = model.KeyIndex(goal)
+	// 流星显示的是键帽字母。字母大小写都可以接住，拼写关仍严格区分。
+	let ok = goal == ch || r.lesson.mode == model.RAIN && ch.Len() == 1 && ch.ByteAt(0) >= 65 && ch.ByteAt(0) <= 90 && model.KeyIndex(ch) == key
+	let delta = r.elapsed - r.last
+	if key >= 0 {
+		let stat = r.stats[key]
+		if ok {
+			stat.hits += 1
+			if delta >= 30 && delta <= 8000 && !r.bad {
+				stat.delay += delta
+				stat.samples += 1
+			}
+		} else {
+			stat.misses += 1
+		}
+	}
+	r.bad = !ok
+	r.last = r.elapsed
+	r.lastKey = model.KeyIndex(ch)
+	r.feedback = if ok { 190 } else { 490 }
+	if !ok {
+		r.wrong += 1
+		r.combo = 0
+		if r.currentErrors == 0 {
+			r.missed.Push(r.index)
+		}
+		r.currentErrors += 1
+		return false
+	}
+	r.cursor += 1
+	r.right += 1
+	r.count += 1
+	r.combo += 1
+	r.best = math.MaxI64(r.combo, r.best)
+	if r.cursor == r.Current().chars.Len() {
+		if r.currentErrors == 0 {
+			r.clean += 1
+			r.streak += 1
+		} else {
+			r.streak = 0
+		}
+		r.index += 1
+		r.cursor = 0
+		r.currentErrors = 0
+		r.burst = 610
+		r.fall = 0
+	}
+	true
+}

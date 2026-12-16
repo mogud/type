@@ -1,0 +1,171 @@
+//! 版本化的本机档案。行数、字段范围、校验码全部通过后才交给客户端。
+import std.strings
+import src.model
+import src.course
+import src.practice
+import src.platform
+
+const MAGIC: String = "TypeQuest/1"
+const LIMIT: I64 = 131072
+
+fun Flag(v: Bool) -> I64 {
+	if v {
+		1
+	} else {
+		0
+	}
+}
+
+fun Join(values: List[I64]) -> String {
+	let fields: List[String] = []
+	for value in values {
+		fields.Push(model.Number(value))
+	}
+	String.Join(fields, ",")
+}
+
+fun Check(text: String) -> I64 {
+	var n = 7
+	for i in 0..text.Len() {
+		n = (n * 257 + text.ByteAt(i) as I64) % 2147483647
+	}
+	n
+}
+
+internal fun Encode(p: ^practice.Profile) -> String {
+	let o = p.options
+	let lines: List[String] = []
+	lines.Push(Join([Flag(o.sound), Flag(o.motion), Flag(o.hints), Flag(o.voice), Flag(o.keyboard), o.skin, o.difficulty, o.goal]))
+	lines.Push(Join([p.stars, p.rounds, p.combo, p.right, p.wrong, p.perfect, p.totalMs, p.last, p.streak, p.games]))
+	lines.Push(Join(p.levels))
+	lines.Push(Join(p.scores))
+	for stat in p.stats {
+		lines.Push(Join([stat.hits, stat.misses, stat.delay, stat.samples]))
+	}
+	lines.Push(model.Number(p.history.Len()))
+	for d in p.history {
+		lines.Push(Join([d.date, d.ms, d.right, d.wrong, d.rounds, d.backspaces, d.best]))
+	}
+	lines.Push(p.custom)
+	let data = String.Join(lines, "\n")
+	MAGIC + " " + model.Number(Check(data)) + "\n" + data
+}
+
+fun Values(line: String, n: I64, bound: I64) -> List[I64] {
+	let out: List[I64] = []
+	let fields = line.Split(",")
+	if fields.Len() != n { return out }
+	for field in fields {
+		if let .Some(k) = I64.Parse(field) {
+			if k >= 0 && k <= bound {
+				out.Push(k)
+			}
+		}
+	}
+	out
+}
+
+internal fun Decode(text: String) -> ?^practice.Profile {
+	if text.Len() == 0 || text.Len() > LIMIT || !text.IsValidUtf8() { return .None }
+	let end = text.IndexOf("\n")
+	if end < 0 { return .None }
+	let data = text.Slice(end + 1, text.Len())
+	if text.Slice(0, end) != MAGIC + " " + model.Number(Check(data)) {
+		return .None
+	}
+	let lines = data.Split("\n")
+	let p = practice.EmptyProfile()
+	let offset = 4 + p.stats.Len()
+	if lines.Len() < offset + 2 { return .None }
+	let opts = Values(lines[0], 8, 30)
+	let totals = Values(lines[1], 10, 500000000000)
+	let levels = Values(lines[2], course.LEVELS, 3)
+	let scores = Values(lines[3], 3, 1000000)
+	if opts.Len() != 8 || totals.Len() != 10 || levels.Len() != course.LEVELS || scores.Len() != 3 {
+		return .None
+	}
+	if opts[5] > 2 || opts[6] > 2 || opts[7] < 1 { return .None }
+	for i in 0..5 {
+		if opts[i] > 1 { return .None }
+	}
+	p.options = box model.Options{
+		sound: opts[0] == 1
+		motion: opts[1] == 1
+		hints: opts[2] == 1
+		voice: opts[3] == 1
+		keyboard: opts[4] == 1
+		skin: opts[5]
+		difficulty: opts[6]
+		goal: opts[7]
+	}
+	p.stars = totals[0]
+	p.rounds = totals[1]
+	p.combo = totals[2]
+	p.right = totals[3]
+	p.wrong = totals[4]
+	p.perfect = totals[5]
+	p.totalMs = totals[6]
+	p.last = totals[7]
+	p.streak = totals[8]
+	p.games = totals[9]
+	p.levels = levels
+	p.scores = scores
+	for i in 0..p.stats.Len() {
+		let v = Values(lines[i + 4], 4, 500000000000)
+		if v.Len() != 4 { return .None }
+		let k = p.stats[i]
+		k.hits = v[0]
+		k.misses = v[1]
+		k.delay = v[2]
+		k.samples = v[3]
+	}
+	let count = Values(lines[offset], 1, 30)
+	if count.Len() != 1 || lines.Len() < offset + count[0] + 2 { return .None }
+	for i in 0..count[0] {
+		let row = Values(lines[offset + 1 + i], 7, 500000000000)
+		if row.Len() != 7 { return .None }
+		p.history.Push(box practice.Day{
+			date: row[0]
+			ms: row[1]
+			right: row[2]
+			wrong: row[3]
+			rounds: row[4]
+			backspaces: row[5]
+			best: row[6]
+		})
+	}
+	let extra: List[String] = []
+	for i in offset + 1 + count[0]..lines.Len() {
+		extra.Push(lines[i])
+	}
+	p.custom = String.Join(extra, "\n")
+	if p.custom.Len() > 0 && course.Parse(p.custom).error != "" { return .None }
+	.Some(p)
+}
+
+internal fun Path(root: String, slot: I64) -> String {
+	root + "/pilot-" + model.Number(slot + 1) + ".tq"
+}
+
+internal fun Load(root: String, slot: I64) -> ?^practice.Profile {
+	let name = Path(root, slot)
+	if !platform.Exists(name) { return .Some(practice.EmptyProfile()) }
+	Decode(platform.Read(name, LIMIT))
+}
+
+internal fun Save(root: String, slot: I64, p: ^practice.Profile) -> Bool {
+	if root == "" { return false }
+	platform.Save(Path(root, slot), Encode(p))
+}
+
+internal fun Active(root: String) -> I64 {
+	let raw = platform.Read(root + "/active", 4)
+	if raw == "1" { return 1 }
+	if raw == "2" { return 2 }
+	0
+}
+
+internal fun Select(root: String, slot: I64) -> Bool {
+	if root == "" { return false }
+	platform.Save(root + "/active", model.Number(slot))
+}

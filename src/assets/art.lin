@@ -1,0 +1,62 @@
+//! 所有位图都属于本次渲染目标，失效时成组释放并重新解码。
+import src.graphics as gfx
+import src.model
+
+internal const SKY: I64 = 0
+internal const PLANET: I64 = 1
+internal const STAR: I64 = 2
+internal const JET: I64 = 3
+internal const CAT: I64 = 4
+internal const SHIP: I64 = 5
+internal const MOON: I64 = 8
+internal const GROUND: I64 = 13
+internal const WORLD: I64 = 14
+internal const ICON: I64 = 22
+const MEALS: I64 = 32
+
+internal struct Art {
+	tiles: List[gfx.Tile]
+}
+
+internal fun Empty() -> Art {
+	let tiles: List[gfx.Tile] = []
+	Art{ tiles: tiles }
+}
+
+internal fun Load(c: gfx.Canvas) -> Art {
+	let art = Empty()
+	let data: List[String] = [IMG_SKY, IMG_PLANET, IMG_STAR, IMG_JET, IMG_CAT, IMG_SHIP0, IMG_SHIP1, IMG_SHIP2, IMG_MOON0, IMG_MOON1, IMG_MOON2, IMG_MOON3, IMG_MOON4, IMG_GROUND, IMG_WORLD0, IMG_WORLD1, IMG_WORLD2, IMG_WORLD3, IMG_WORLD4, IMG_WORLD5, IMG_WORLD7, IMG_WORLD8, IMG_ICON0, IMG_ICON1, IMG_ICON2, IMG_ICON3, IMG_ICON4, IMG_ICON5, IMG_ICON6, IMG_ICON7, IMG_ICON8, IMG_ICON9, IMG_MEALS]
+	for bytes in data {
+		let tile = c.Decode(bytes)
+		if !tile.Valid() {
+			Println("Failed to decode embedded image")
+			art.Dispose()
+			return Empty()
+		}
+		art.tiles.Push(tile)
+	}
+	art
+}
+
+def Art {
+	// 6 列 × 4 行，每格 256 像素。菜单顺序与图集的格子一一对应。
+	internal fun Meal(self, c: gfx.Canvas, index: I64, r: model.Box) {
+		if index < 0 || index >= 24 { return }
+		let src = model.Rect((index % 6 * 256) as F64, (index / 6 * 256) as F64, 256.0, 256.0)
+		c.Region(self.tiles[MEALS], r, src)
+	}
+
+	internal fun Ready(self) -> Bool {
+		self.tiles.Len() > 0
+	}
+
+	internal fun Dispose(self) {
+		for tile in self.tiles {
+			tile.Dispose()
+		}
+	}
+
+	internal fun Draw(self, c: gfx.Canvas, id: I64, x: F64, y: F64, w: F64, h: F64, alpha: F64) {
+		c.Blit(self.tiles[id], model.Rect(x - w * 0.5, y - h * 0.5, w, h), alpha)
+	}
+}

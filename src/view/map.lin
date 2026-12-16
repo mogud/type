@@ -1,0 +1,78 @@
+//! 九站航线可以自由跳转。星球与课程进度都来自同一份课程表。
+import core.math
+import src.client
+import src.model
+import src.practice
+import src.course
+
+fun PlanetY(i: I64) -> F64 {
+	287.0 + 55.0 * math.Sin(i as F64 * 1.67 + 1.25)
+}
+
+def Scene {
+	fun Map(self) {
+		let s = self.s
+		let c = self.c
+		self.Space(false)
+		self.Nav("课程星图", "点击星球选择目的地，或用方向键切换")
+		let n = practice.Completed(s.profile, 0, course.LEVELS)
+		self.Text("已完成  " + N(n) + " / 36  关", 800.0, 144.0, 23, MINT, 600)
+		for i in 0..8 {
+			let x = 108.0 + i as F64 * 173.0
+			let y = PlanetY(i)
+			let other = PlanetY(i + 1)
+			for j in 0..17 {
+				let u = (j as F64 + 0.5) / 17.0
+				let y0 = y + (other - y) * u * u * (3.0 - 2.0 * u)
+				c.Dot(x + 173.0 * u, y0, 2.4, if s.profile.levels[i * 4 + 3] > 0 { MINT } else { MUTED }, 0.74)
+			}
+		}
+		for i in 0..9 {
+			let x = 108.0 + i as F64 * 173.0
+			let y = PlanetY(i)
+			let id = client.WORLD + i
+			let on = s.chapter == i
+			let d = if on {
+				119.0
+			} else if self.Hot(id) {
+				106.0
+			} else {
+				91.0
+			}
+			let f = math.Sin(self.t * 1.26 + i as F64) * 3.7
+			self.Link(Center(x, y + 14.0, 170.0, 187.0), id)
+			if on {
+				c.Glow(x, y, 116.0, 116.0, MINT, 0.37)
+				c.Ring(x, y + f, 69.0, 69.0, MINT, 0.85, 2.3)
+				self.Spark(x + 48.0, y - 50.0 + f, 9.0, WHITE, 1.0)
+			}
+			self.Globe(i, x, y + f, d)
+			let text = course.World(i)
+			let labelY = y + if on { 98.0 } else { 83.0 }
+			if on {
+				c.Tint(Center(x, labelY, 134.0, 40.0), 20.0, 0x143456, 0.91)
+			}
+			self.Text(text, x, labelY - 1.0, 22, if on { MINT } else { WHITE }, 700)
+		}
+		let index = s.chapter * 4
+		self.Left(course.World(s.chapter), 92.0, 526.0, 37, WHITE, 700)
+		self.Left(course.Skill(s.chapter), 304.0, 529.0, 24, MINT, 600)
+		self.Right("本星球   " + N(practice.Completed(s.profile, index, 4)) + " / 4", 1496.0, 529.0, 22, MUTED, 600)
+		for j in 0..4 {
+			let id = index + j
+			let x = 91.0 + j as F64 * 359.0
+			let lesson = s.lessons[id]
+			let active = self.Hot(client.LEVEL + id) || s.hot == 0 && id == practice.Suggested(s.profile)
+			let r = Box(x, 578.0, 336.0, 211.0)
+			self.Panel(r, 24.0, active)
+			self.Link(r, client.LEVEL + id)
+			self.Left("第 " + N(j + 1) + " 关", x + 27.0, 621.0, 20, if active { MINT } else { MUTED }, 600)
+			self.Stars(x + 257.0, 621.0, s.profile.levels[id], 24.0)
+			self.Left(lesson.title, x + 27.0, 681.0, 30, WHITE, 700)
+			self.Left(N(lesson.cards.Len()) + " 组练习", x + 27.0, 744.0, 21, MUTED, 500)
+			c.Dot(r.Right() - 48.0, 744.0, 20.0, if active { MINT } else { 0x4b67a7 }, 1.0)
+			self.Arrow(r.Right() - 47.0, 744.0, 0.7, if active { INK } else { WHITE })
+		}
+		self.Text("按 1 – 4 开始对应关卡", 800.0, 849.0, 20, MUTED, 500)
+	}
+}

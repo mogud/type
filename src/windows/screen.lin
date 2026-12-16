@@ -1,0 +1,40 @@
+//! 无边框全屏，恢复时返回原来的显示器、大小和位置。
+@file:Unsafe
+
+@Extern("GetWindowLongPtrW", lib: "user32")
+fun windowLong(hwnd: I64, index: I32) -> I64
+
+@Extern("SetWindowLongPtrW", lib: "user32")
+fun setLong(hwnd: I64, index: I32, value: I64) -> I64
+
+@Extern("GetWindowRect", lib: "user32")
+fun windowRect(hwnd: I64, rect: *I32) -> I32
+
+@Extern("MonitorFromWindow", lib: "user32")
+fun monitorOf(hwnd: I64, flags: U32) -> I64
+
+@Extern("GetMonitorInfoW", lib: "user32")
+fun monitorInfo(handle: I64, rect: *I32) -> I32
+
+fun Fullscreen(hwnd: I64, h: ^Host) {
+	if h.full {
+		h.full = false
+		_ = setLong(hwnd, -16, h.style)
+		let r = h.saved
+		_ = positionWindow(hwnd, 0, r[0], r[1], r[2] - r[0], r[3] - r[1], 0x34)
+	} else {
+		var m: Array[I32, 10] = Array.Zero()
+		var rect: Array[I32, 4] = Array.Zero()
+		m[0] = 40
+		if monitorInfo(monitorOf(hwnd, 2), m.AsPtr()) == 0 || windowRect(hwnd, rect.AsPtr()) == 0 {
+			return
+		}
+		for i in 0..4 {
+			h.saved[i] = rect[i]
+		}
+		h.style = windowLong(hwnd, -16)
+		h.full = true
+		_ = setLong(hwnd, -16, h.style & 0xff30ffff)
+		_ = positionWindow(hwnd, 0, m[1], m[2], m[3] - m[1], m[4] - m[2], 0x34)
+	}
+}

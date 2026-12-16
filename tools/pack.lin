@@ -1,0 +1,196 @@
+//! 给发布副本加上 Windows 图标、版本和 GUI 子系统标记，保留开发版控制台。
+//! 初始目录是项目根目录，所有固定构建路径都是 ASCII。
+@file:Unsafe
+
+import std.fs
+import std.strings
+
+@Extern("BeginUpdateResourceW", lib: "kernel32")
+fun begin(path: *U16, remove: I32) -> I64
+
+@Extern("UpdateResourceW", lib: "kernel32")
+fun put(update: I64, kind: I64, id: I64, locale: U16, data: *U8, size: U32) -> I32
+
+@Extern("EndUpdateResourceW", lib: "kernel32")
+fun finish(update: I64, discard: I32) -> I32
+
+@Extern("MultiByteToWideChar", lib: "kernel32")
+fun convert(page: U32, flags: U32, src: *U8, n: I32, dst: *U16, cap: I32) -> I32
+
+const TARGET: String = "dist/TypeQuest.exe"
+
+fun Word(bytes: List[U8], value: I64) {
+	bytes.Push((value & 255) as U8)
+	bytes.Push((value >> 8 & 255) as U8)
+}
+
+fun Dword(bytes: List[U8], value: I64) {
+	Word(bytes, value)
+	Word(bytes, value >> 16)
+}
+
+fun Wide(dst: *U16, s: String) -> I64 {
+	var n: I32 = 0
+	pin (s) {
+		n = convert(65001, 0, s.AsPtr(), s.Len() as I32, dst, 255)
+	}
+	dst[n as I64] = 0
+	n as I64
+}
+
+fun Text(bytes: List[U8], s: String) -> I64 {
+	var raw: Array[U16, 256] = Array.Zero()
+	let n = Wide(raw.AsPtr(), s)
+	for i in 0..n + 1 {
+		Word(bytes, raw[i] as I64)
+	}
+	n + 1
+}
+
+fun Size(bytes: List[U8], pos: I64, n: I64) {
+	bytes[pos] = (n & 255) as U8
+	bytes[pos + 1] = (n >> 8 & 255) as U8
+}
+
+fun Pad(bytes: List[U8]) {
+	for bytes.Len() % 4 != 0 {
+		bytes.Push(0)
+	}
+}
+
+fun Start(bytes: List[U8], name: String, n: I64, kind: I64) -> I64 {
+	Pad(bytes)
+	let at = bytes.Len()
+	Word(bytes, 0)
+	Word(bytes, n)
+	Word(bytes, kind)
+	_ = Text(bytes, name)
+	Pad(bytes)
+	at
+}
+
+fun End(bytes: List[U8], i: I64) {
+	Size(bytes, i, bytes.Len() - i)
+}
+
+fun Info(bytes: List[U8], name: String, value: String) {
+	let at = Start(bytes, name, 0, 1)
+	let n = Text(bytes, value)
+	Size(bytes, at + 2, n)
+	End(bytes, at)
+}
+
+fun Metadata(version: String) -> List[U8] {
+	let blob: List[U8] = []
+	let parts = version.Split(".")
+	if parts.Len() != 3 { return blob }
+	let values: List[I64] = []
+	for part in parts {
+		if let .Some(n) = I64.Parse(part) {
+			values.Push(n)
+		}
+	}
+	if values.Len() != 3 { return blob }
+	let start = Start(blob, "VS_VERSION_INFO", 52, 0)
+	Dword(blob, 0xfeef04bd)
+	Dword(blob, 0x10000)
+	for _ in 0..2 {
+		Dword(blob, values[0] * 65536 + values[1])
+		Dword(blob, values[2] * 65536)
+	}
+	let rest: List[I64] = [0x3f, 0, 0x40004, 1, 0, 0, 0]
+	for n in rest {
+		Dword(blob, n)
+	}
+	let table = Start(blob, "StringFileInfo", 0, 1)
+	let native = Start(blob, "080404B0", 0, 1)
+	Info(blob, "FileDescription", "星际打字员")
+	Info(blob, "ProductName", "TypeQuest")
+	Info(blob, "InternalName", "TypeQuest")
+	Info(blob, "OriginalFilename", "TypeQuest.exe")
+	Info(blob, "CompanyName", "MoGu")
+	Info(blob, "FileVersion", version)
+	Info(blob, "ProductVersion", version)
+	End(blob, native)
+	End(blob, table)
+	let varInfo = Start(blob, "VarFileInfo", 0, 1)
+	let language = Start(blob, "Translation", 4, 0)
+	Word(blob, 2052)
+	Word(blob, 1200)
+	End(blob, language)
+	End(blob, varInfo)
+	End(blob, start)
+	blob
+}
+
+fun PushBlob(handle: I64, kind: I64, bytes: List[U8]) -> Bool {
+	if bytes.Len() == 0 { return false }
+	pin (bytes) {
+		return put(handle, kind, 1, 2052, bytes.AsPtr(), bytes.Len() as U32) != 0
+	}
+}
+
+fun Resources(h: I64, version: String) -> Bool {
+	let icons: List[I64] = [16, 32, 64, 256]
+	let group: List[U8] = []
+	Word(group, 0)
+	Word(group, 1)
+	Word(group, icons.Len())
+	for i in 0..icons.Len() {
+		let size = icons[i]
+		let data = fs.ReadText("tools/icons/app" + I64ToString(size) + ".png")
+		if data.Len() < 32 { return false }
+		pin (data) {
+			if put(h, 3, i + 1, 2052, data.AsPtr(), data.Len() as U32) == 0 { return false }
+		}
+		let side = size % 256
+		Word(group, side * 257)
+		Word(group, 0)
+		Word(group, 1)
+		Word(group, 32)
+		Dword(group, data.Len())
+		Word(group, i + 1)
+	}
+	PushBlob(h, 14, group) && PushBlob(h, 16, Metadata(version))
+}
+
+fun GUI() -> Bool {
+	let data = fs.ReadText(TARGET)
+	if data.Len() < 1024 || data.Slice(0, 2) != "MZ" { return false }
+	let pe = data.ByteAt(60) as I64 + data.ByteAt(61) as I64 * 256
+	let mark = pe + 24 + 68
+	if mark >= data.Len() || data.Slice(pe, pe + 2) != "PE" || data.ByteAt(mark) != 3 {
+		return false
+	}
+	let out = StringBuilder.New()
+	out.Append(data.Slice(0, mark))
+	out.AppendByte(2)
+	out.Append(data.Slice(mark + 1, data.Len()))
+	fs.WriteText(TARGET, out.Build())
+}
+
+pub fun Main() -> I64 {
+	let manifest = fs.ReadText("lin.toml")
+	var version = ""
+	for line in manifest.Split("\n") {
+		if line.IndexOf("version") == 0 {
+			version = line.Split("\"")[1]
+		}
+	}
+	if version == "" {
+		Println("Invalid version in lin.toml")
+		return 2
+	}
+	if !GUI() {
+		Println("Cannot prepare dist/TypeQuest.exe")
+		return 2
+	}
+	var path: Array[U16, 256] = Array.Zero()
+	_ = Wide(path.AsPtr(), TARGET)
+	let h = begin(path.AsPtr(), 0)
+	if h == 0 { return 3 }
+	let ok = Resources(h, version)
+	if finish(h, if ok { 0 } else { 1 }) == 0 || !ok { return 4 }
+	Println("TypeQuest " + version + " for Windows x64")
+	0
+}

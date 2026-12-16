@@ -1,0 +1,105 @@
+//! 固定 1600 × 900 逻辑视口。所有页面直接在同一画布上合成。
+import core.math
+import src.assets
+import src.client
+import src.graphics as gfx
+import src.model
+
+const WHITE: I64 = 0xf6f8ff
+const MUTED: I64 = 0xbcc9eb
+const MINT: I64 = 0x6ff5d6
+const GOLD: I64 = 0xffdc65
+const ROSE: I64 = 0xff8b95
+const INK: I64 = 0x121b43
+
+struct Scene {
+	c: gfx.Canvas
+	a: assets.Art
+	s: ^client.Session
+	t: F64
+}
+
+fun Box(x: F64, y: F64, w: F64, h: F64) -> model.Box {
+	model.Rect(x, y, w, h)
+}
+
+fun Center(x: F64, y: F64, w: F64, h: F64) -> model.Box {
+	model.Rect(x - w * 0.5, y - h * 0.5, w, h)
+}
+
+fun N(n: I64) -> String {
+	I64ToString(n)
+}
+
+def Scene {
+	fun Hot(self, id: I64) -> Bool {
+		id != 0 && self.s.hot == id
+	}
+
+	fun Link(self, r: model.Box, id: I64) {
+		if id != 0 {
+			client.Link(self.s, r, id)
+		}
+	}
+
+	fun Text(self, text: String, x: F64, y: F64, size: I64, color: I64, weight: I64) {
+		self.c.Text(Center(x, y, 1800.0, size as F64 * 1.8), text, size, weight, gfx.CENTER, color)
+	}
+
+	fun Left(self, text: String, x: F64, y: F64, size: I64, color: I64, weight: I64) {
+		self.c.Text(Box(x, y - size as F64, 1600.0, size as F64 * 2.0), text, size, weight, gfx.LEFT, color)
+	}
+
+	fun Right(self, text: String, x: F64, y: F64, size: I64, color: I64, weight: I64) {
+		self.c.Text(Box(x - 1600.0, y - size as F64, 1600.0, size as F64 * 2.0), text, size, weight, gfx.RIGHT, color)
+	}
+
+	fun Sprite(self, id: I64, x: F64, y: F64, w: F64, h: F64) {
+		self.a.Draw(self.c, id, x, y, w, h, 1.0)
+	}
+
+	fun Star(self, x: F64, y: F64, d: F64) {
+		self.Sprite(assets.STAR, x, y, d * 2.12, d * 2.12)
+	}
+
+	fun Spark(self, x: F64, y: F64, size: F64, rgb: I64, a: F64) {
+		let p = self.c.Path(x, y - size)
+		p.Cubic(x + 0.14 * size, y - 0.14 * size, x + 0.14 * size, y - 0.14 * size, x + 0.83 * size, y)
+		p.Cubic(x + 0.14 * size, y + 0.14 * size, x + 0.14 * size, y + 0.14 * size, x, y + size)
+		p.Cubic(x - 0.14 * size, y + 0.14 * size, x - 0.14 * size, y + 0.14 * size, x - 0.83 * size, y)
+		p.Cubic(x - 0.14 * size, y - 0.14 * size, x - 0.14 * size, y - 0.14 * size, x, y - size)
+		p.Finish(self.c.Solid(rgb, a), 0.0)
+	}
+
+	fun Space(self, ground: Bool) {
+		self.Sprite(assets.SKY, 800.0, 450.0, 1600.0, 900.0)
+		if ground {
+			self.Sprite(assets.GROUND, 800.0, 450.0, 1600.0, 900.0)
+		}
+		for i in 0..23 {
+			let x = (i * 337 + 23) % 1540
+			let y = (i * 571 + 77) % 459
+			let a = 0.5 + 0.48 * math.Sin(self.t * 1.8 + i as F64 * 1.66)
+			self.Spark(x as F64 + 20.0, y as F64 + 57.0, 1.0 + 4.5 * a, 0xd2f4ff, a)
+		}
+	}
+
+	fun Ship(self, x: F64, y: F64, k: F64, skin: I64) {
+		let bob = 6.0 * math.Sin(self.t * 1.96) * k
+		let jet = 1.0 + math.Sin(self.t * 10.4) * 0.058
+		self.Sprite(assets.JET, x - (112.0 + 145.0 * jet) * k, y + bob + 71.5 * k, 350.0 * k * jet, 225.0 * k)
+		self.Sprite(assets.SHIP + skin, x, y + bob, 310.0 * k, 270.0 * k)
+	}
+
+	fun Progress(self, r: model.Box, p: F64, rgb: I64) {
+		let d = r.h * 0.5
+		self.c.Tint(r, d, 0x050c2a, 0.72)
+		self.c.Outline(r, d, 0xb4caff, 0.23, 1.0)
+		if p > 0.0 {
+			let w = math.Max(r.h, r.w * math.Min(1.0, p))
+			self.c.Fill(Box(r.x, r.y, w, r.h), d, rgb)
+			self.c.Glow(r.x + w - d, r.Cy(), r.h * 1.85, r.h * 1.65, rgb, 0.41)
+			self.c.Dot(r.x + w - d, r.Cy(), d * 0.62, WHITE, 0.85)
+		}
+	}
+}

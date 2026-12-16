@@ -1,0 +1,17 @@
+internal struct Ramp {
+	internal a: I64
+	internal b: I64
+	internal c: I64
+	internal d: I64
+	internal e: I64
+}
+
+internal fun Gradient(a: I64, b: I64, c: I64, d: I64, e: I64) -> Ramp {
+	Ramp{
+		a: a
+		b: b
+		c: c
+		d: d
+		e: e
+	}
+}

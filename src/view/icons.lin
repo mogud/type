@@ -1,0 +1,99 @@
+//! 用矢量路径绘制可缩放的界面图标，避免依赖 Emoji 字体。
+import src.client
+
+def Scene {
+	fun Audio(self, x: F64, y: F64, k: F64, rgb: I64, muted: Bool) {
+		let c = self.c
+		c.Fill(Center(x - 11.0 * k, y, 8.0 * k, 12.0 * k), 2.4 * k, rgb)
+		let cone = c.Path(x - 9.0 * k, y - 5.0 * k)
+		cone.To(x - 1.0 * k, y - 12.0 * k)
+		cone.To(x - 1.0 * k, y + 12.0 * k)
+		cone.To(x - 9.0 * k, y + 5.0 * k)
+		cone.Finish(c.Solid(rgb, 1.0), 0.0)
+		if muted {
+			c.Stroke(x + 5.0 * k, y - 4.0 * k, x + 14.0 * k, y + 5.0 * k, rgb, 1.0, 3.0 * k)
+			c.Stroke(x + 5.0 * k, y + 5.0 * k, x + 14.0 * k, y - 4.0 * k, rgb, 1.0, 3.0 * k)
+		} else {
+			for i in 0..2 {
+				let dx = (4.0 + i as F64 * 5.0) * k
+				let dy = (5.1 + i as F64 * 5.2) * k
+				let p = c.Path(x + dx, y - dy)
+				p.Cubic(x + dx + dy, y - dy * 0.45, x + dx + dy, y + dy * 0.45, x + dx, y + dy)
+				p.Finish(c.Solid(rgb, 1.0), 2.9 * k)
+			}
+		}
+	}
+
+	fun Arrow(self, x: F64, y: F64, k: F64, color: I64) {
+		self.c.Stroke(x - 4.5 * k, y - 9.0 * k, x + 4.5 * k, y, color, 1.0, 3.7)
+		self.c.Stroke(x + 4.5 * k, y, x - 4.5 * k, y + 9.0 * k, color, 1.0, 3.7)
+	}
+
+	fun RoundButton(self, id: I64, x: F64, y: F64) {
+		let c = self.c
+		let r = Center(x, y, 54.0, 54.0)
+		self.Link(r.Inset(-4.0), id)
+		let hot = self.Hot(id)
+		c.Tint(r, 27.0, 0x91aaff, if hot { 0.34 } else { 0.13 })
+		c.Outline(r, 27.0, 0xcad5ff, if hot { 0.72 } else { 0.3 }, 1.4)
+		if id == client.BACK {
+			self.Arrow(x - 1.0, y, -1.0, WHITE)
+		} else if id == client.MUTE {
+			self.Audio(x, y, 0.9, WHITE, !self.s.options.sound)
+		} else if id == client.HOLD {
+			c.Fill(Center(x - 6.0, y, 6.0, 22.0), 2.5, WHITE)
+			c.Fill(Center(x + 6.0, y, 6.0, 22.0), 2.5, WHITE)
+		}
+	}
+
+	fun Logo(self, x: F64, y: F64) {
+		let c = self.c
+		let arc = c.Path(x - 30.0, y + 15.0)
+		arc.Cubic(x - 24.0, y + 2.0, x - 18.0, y - 5.0, x + 8.0, y - 9.0)
+		arc.Cubic(x - 6.0, y - 3.0, x - 12.0, y + 4.0, x - 30.0, y + 15.0)
+		arc.Finish(c.Solid(0x57ddff, 1.0), 0.0)
+		c.Stroke(x - 19.0, y + 18.0, x + 6.0, y + 4.0, 0x65f6d6, 1.0, 4.0)
+		self.Star(x + 9.0, y - 3.0, 36.0)
+		self.Spark(x + 30.0, y - 17.0, 5.0, WHITE, 1.0)
+		self.Left("星际打字员", x + 44.0, y - 1.0, 31, WHITE, 800)
+	}
+
+	fun Wallet(self, x: F64, y: F64) {
+		let digits = N(self.s.profile.stars)
+		let w = self.c.Measure(digits, 25, 700) + 71.0
+		let r = Box(x - w, y - 23.0, w, 46.0)
+		self.c.Tint(r, 23.0, 0x111735, 0.64)
+		self.c.Outline(r, 23.0, 0xdae3ff, 0.19, 1.3)
+		self.Star(r.x + 26.0, y - 1.0, 30.0)
+		self.Right(digits, x - 18.0, y - 1.0, 25, 0xffdf82, 700)
+	}
+
+	fun Speedometer(self, x: F64, y: F64) {
+		let p = self.c.Path(x - 12.0, y + 8.0)
+		p.Cubic(x - 26.0, y - 18.0, x + 26.0, y - 18.0, x + 12.0, y + 8.0)
+		p.Finish(self.c.Solid(0x7acbff, 1.0), 3.0)
+		self.c.Stroke(x, y + 5.0, x + 7.0, y - 3.0, 0x89d5ff, 1.0, 3.1)
+		self.c.Dot(x, y + 5.0, 3.3, 0x89d5ff, 1.0)
+	}
+
+	fun Aim(self, x: F64, y: F64) {
+		let c = self.c
+		c.Ring(x, y, 12.0, 12.0, MINT, 1.0, 2.6)
+		c.Ring(x, y, 6.0, 6.0, MINT, 1.0, 2.5)
+		c.Stroke(x, y, x + 12.0, y - 12.0, MINT, 1.0, 2.8)
+		c.Triangle(x + 8.0, y - 9.0, x + 16.0, y - 12.0, x + 11.0, y - 16.0, MINT)
+	}
+
+	fun Flame(self, x: F64, y: F64) {
+		let f = self.c.Path(x - 2.0, y - 16.0)
+		f.Cubic(x + 8.0, y - 10.0, x + 5.0, y - 6.0, x + 8.0, y - 3.0)
+		f.To(x + 11.0, y - 7.0)
+		f.Cubic(x + 24.0, y + 22.0, x - 23.0, y + 20.0, x - 10.0, y - 5.0)
+		f.To(x - 7.0, y - 1.0)
+		f.Cubic(x - 6.0, y - 8.0, x, y - 8.0, x - 2.0, y - 16.0)
+		f.Finish(self.c.Solid(0xff8249, 1.0), 0.0)
+		let b = self.c.Path(x + 1.0, y - 4.0)
+		b.Cubic(x + 17.0, y + 15.0, x - 15.0, y + 16.0, x + 1.0, y - 4.0)
+		b.Finish(self.c.Solid(0xffde77, 1.0), 0.0)
+	}
+}

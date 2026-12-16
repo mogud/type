@@ -1,0 +1,30 @@
+//! 内置课程由制表符分列。首行是固定编号、练习类别、标题与教学提示，后续行为练习与释义。
+import std.strings
+import src.model
+
+internal fun Catalog() -> List[model.Lesson] {
+	let lessons: List[model.Lesson] = []
+	for block in LESSONS.Trim().Split("\n\n") {
+		let lines = block.Split("\n")
+		let head = lines[0].Split("\t")
+		let cards: List[model.Card] = []
+		for i in 1..lines.Len() {
+			let row = lines[i].Split("\t")
+			if row[0].Len() > 0 {
+				cards.Push(model.Target(row[0], if row.Len() > 1 { row[1] } else { "" }))
+			}
+		}
+		if let .Some(id) = I64.Parse(head[0]) {
+			if let .Some(kind) = I64.Parse(head[1]) {
+				lessons.Push(model.Lesson{
+					id: id
+					kind: kind
+					title: head[2]
+					guide: head[3]
+					cards: cards
+				})
+			}
+		}
+	}
+	lessons
+}

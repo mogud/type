@@ -1,0 +1,33 @@
+//! 椭圆和带圆头的笔划。用原生 Ellipse 保留任意 DPI 下的平滑边缘。
+@file:Unsafe
+
+import std.ffi
+
+def Canvas {
+	internal fun Oval(self, x: F64, y: F64, rx: F64, ry: F64, color: I64, alpha: F64) {
+		if rx <= 0.0 || ry <= 0.0 || alpha <= 0.0 { return }
+		let oval: Array[F32, 4] = [x as F32, y as F32, rx as F32, ry as F32]
+		let fill = Method(self.rt, 21) as ffi.CFunc[(I64, *F32, I64) -> Unit]
+		fill.Call(self.rt, oval.AsPtr(), self.Solid(color, alpha).handle)
+	}
+
+	internal fun Ring(self, x: F64, y: F64, rx: F64, ry: F64, color: I64, alpha: F64, width: F64) {
+		if rx <= 0.0 || ry <= 0.0 || alpha <= 0.0 { return }
+		let oval: Array[F32, 4] = [x as F32, y as F32, rx as F32, ry as F32]
+		let stroke = Method(self.rt, 20) as ffi.CFunc[(I64, *F32, I64, F32, I64) -> Unit]
+		stroke.Call(self.rt, oval.AsPtr(), self.Solid(color, alpha).handle, width as F32, 0)
+	}
+
+	internal fun Stroke(self, x: F64, y: F64, u: F64, v: F64, color: I64, alpha: F64, width: F64) {
+		self.Line(x, y, u, v, color, alpha, width)
+		self.Dot(x, y, width * 0.5, color, alpha)
+		self.Dot(u, v, width * 0.5, color, alpha)
+	}
+
+	internal fun Triangle(self, ax: F64, ay: F64, bx: F64, by: F64, cx: F64, cy: F64, color: I64) {
+		let p = self.Path(ax, ay)
+		p.To(bx, by)
+		p.To(cx, cy)
+		p.Finish(self.Solid(color, 1.0), 0.0)
+	}
+}

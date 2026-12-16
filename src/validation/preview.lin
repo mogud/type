@@ -1,0 +1,111 @@
+//! 窗口与离屏截屏共用渲染函数，演示档案只驻留在内存。
+import src.client
+import src.assets
+import src.graphics as gfx
+import src.view
+import src.platform
+import src.practice
+import src.model
+
+fun Demo(name: String) -> ^client.Session {
+	if name == "flight" { return Sample() }
+	let s = client.New()
+	s.time = 1.2
+	if name == "home" { return s }
+	for i in 0..13 {
+		s.profile.levels[i] = if i % 3 == 1 { 2 } else { 3 }
+	}
+	s.profile.stars = 154
+	match name {
+		"map" => client.Page(s, client.MAP)
+		"guide" => {
+			client.Act(s, client.HELP)
+			client.Input(s, "n")
+		}
+		"games" => client.Page(s, client.GAMES)
+		"rain" => client.Act(s, client.MINI + 1)
+		"race" => client.Act(s, client.MINI + 2)
+		"cafe" => client.Act(s, client.MINI + 3)
+		"keys" => client.Act(s, client.LEVEL)
+		"shift" => client.Act(s, client.LEVEL + 17)
+		"hanzi" => client.Act(s, client.LEVEL + 22)
+		"sentence" => client.Act(s, client.LEVEL + 26)
+		"code" => client.Act(s, client.LEVEL + 33)
+		"settings" => client.Page(s, client.SETTINGS)
+		"dock" => client.Page(s, client.DOCK)
+		"custom" => {
+			client.Import(s, """
+				planet	行星
+				rocket	火箭
+				Hello, world!
+				举头望明月，
+				低头思故乡。
+				""")
+			s.life = 0
+		}
+		"pause" => {
+			client.Act(s, client.LEVEL)
+			client.Pause(s)
+		}
+		"result" => {
+			client.Act(s, client.LEVEL + 14)
+			for i in 0..200 {
+				if s.page != client.PLAY { break }
+				if i == 40 || i == 52 {
+					client.Input(s, "7")
+				}
+				client.Advance(s, 401)
+				client.Input(s, s.round.Next())
+			}
+			client.Advance(s, 1554)
+		}
+		"report" => {
+			for j in 0..7 {
+				s.profile.history.Push(box practice.Day{
+					date: s.today + j - 6
+					ms: (j * 371 % 3713 + 680) * 319
+					right: 580
+					wrong: 14
+					best: 37
+					backspaces: 6
+					rounds: 5
+				})
+			}
+			for k in 13..model.PLAIN.Len() {
+				let stat = s.profile.stats[k]
+				stat.hits = 27 + k % 19
+				stat.misses = if k % 17 == 0 { 12 } else { k % 6 }
+			}
+			client.Page(s, client.REPORT)
+		}
+		_ => client.Page(s, client.HOME)
+	}
+	s
+}
+
+internal fun Preview(dev: gfx.Device, dir: String, only: String) -> I64 {
+	if !platform.MakeDir(dir) { return 2 }
+	if only == "motion" { return Frames(dev, dir) }
+	let img = gfx.Bitmap(dev, 1600, 900)
+	defer img.Dispose()
+	let c = img.canvas
+	let art = assets.Load(c)
+	defer art.Dispose()
+	if !art.Ready() { return 3 }
+	let names: List[String] = ["home", "flight", "map", "keys", "shift", "hanzi", "sentence", "code", "games", "rain", "race", "cafe", "pause", "result", "report", "settings", "dock", "custom", "guide"]
+	var count = 0
+	for name in names {
+		if only != "" && only != name { continue }
+		let s = Demo(name)
+		c.Begin()
+		view.Draw(c, art, s)
+		if c.End() < 0 || !img.Save(dir + "/" + name + ".png") { return 4 }
+		count += 1
+	}
+	Println("Rendered " + I64ToString(count) + " scenes")
+	if count > 0 {
+		0
+	} else {
+		5
+	}
+}

@@ -1,0 +1,30 @@
+//! 同一组包络与音高用于本机音效和演示录制。
+import core.math
+
+internal fun ClipLength(id: I64) -> F64 {
+	if id == SUCCESS { return 0.58 }
+	if id == BOOST { return 0.29 }
+	if id == CORRECT { return 0.19 }
+	if id == MISS { return 0.13 }
+	0.074
+}
+
+fun Note(t: F64, hz: F64, duration: F64) -> F64 {
+	if t < 0.0 || t > duration { return 0.0 }
+	let phase = t * hz * math.TAU
+	let env = math.Min(1.0, t * 260.0) * (1.0 - t / duration)
+	(math.Sin(phase) + 0.21 * math.Sin(2.01 * phase) + 0.08 * math.Sin(3.0 * phase)) * env * env
+}
+
+internal fun Tone(id: I64, t: F64, seconds: F64) -> F64 {
+	if id == HIT { return Note(t, 760.0, seconds) * 0.28 }
+	if id == CLICK { return Note(t, 516.0, seconds) * 0.42 }
+	if id == MISS { return Note(t, 293.7 - t * 610.0, seconds) * 0.4 }
+	if id == CORRECT {
+		return Note(t, 784.0, 0.12) * 0.63 + Note(t - 0.055, 987.8, 0.13) * 0.56
+	}
+	if id == BOOST {
+		return Note(t, 523.3, 0.18) * 0.66 + Note(t - 0.09, 784.0, 0.2) * 0.55
+	}
+	Note(t, 523.3, 0.21) + Note(t - 0.076, 659.3, 0.2) + Note(t - 0.155, 784.0, 0.2) + Note(t - 0.245, 1046.5, 0.32)
+}

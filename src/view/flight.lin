@@ -1,0 +1,257 @@
+import core.math
+import src.graphics as gfx
+import src.assets
+import src.client
+import src.model
+
+def Scene {
+	fun Header(self) {
+		let s = self.s
+		let r = s.round
+		self.RoundButton(client.BACK, 64.0, 59.0)
+		self.Logo(146.0, 59.0)
+		if r.lesson.kind == model.KEYS && r.lesson.mode == model.FLIGHT {
+			self.Chip(Center(467.0, 59.0, 158.0, 45.0), client.HELP, "F3  指法图", false)
+		}
+		let caption = if s.daily > 0 {
+			"每日航线 " + N(s.daily) + "/3    " + r.lesson.title
+		} else if r.lesson.id >= 0 && r.lesson.id < 36 {
+			"第 " + N(r.lesson.id % 4 + 1) + " 关  ·  " + r.lesson.title
+		} else {
+			r.lesson.title
+		}
+		self.Text(caption, 800.0, 42.0, 26, WHITE, 700)
+		self.Progress(Box(626.0, 76.0, 254.0, 10.0), r.Progress(), MINT)
+		self.Left(N(math.MinI64(r.index + 1, r.lesson.cards.Len())) + " / " + N(r.lesson.cards.Len()), 899.0, 79.0, 20, MUTED, 600)
+		self.Wallet(1384.0, 59.0)
+		self.RoundButton(client.MUTE, 1451.0, 59.0)
+		self.RoundButton(client.HOLD, 1534.0, 59.0)
+	}
+
+	fun Flight(self) {
+		let r = self.s.round
+		let progress = r.Progress()
+		for i in 0..55 {
+			let u = i as F64 / 54.0
+			let x = 419.0 + u * 761.0
+			let y = 139.0 + (u - 0.5) * (u - 0.5) * 317.0
+			self.c.Dot(x, y, 2.3, if u < progress { MINT } else { 0xe0e3ff }, if u < progress { 0.98 } else { 0.54 })
+		}
+		for i in 0..3 {
+			let u = 0.147 + 0.353 * i as F64
+			let y = 139.0 + (u - 0.5) * (u - 0.5) * 317.0
+			self.Star(419.0 + 761.0 * u, y + 3.0 * math.Sin(self.t * 1.8 + i as F64 * 2.0), if i == 1 { 38.0 } else { 32.0 })
+		}
+		let x = 231.0 + 93.0 * progress
+		let fly = if self.s.options.motion { r.burst as F64 / 610.0 } else { 0.0 }
+		self.Ship(x + fly * 19.0, 258.0 - fly * 14.0, 0.98, self.s.options.skin)
+		let id = r.lesson.id
+		if id >= 0 && id < 36 && id != 14 {
+			self.Globe(id / 4, 1343.0, 280.0 + math.Sin(self.t * 0.8) * 5.0, 240.0)
+		} else {
+			self.Sprite(assets.PLANET, 1343.0, 280.0 + math.Sin(self.t * 0.8) * 5.0, 492.0, 420.25)
+			self.Sprite(assets.MOON + 2, 1466.0, 154.0 + math.Sin(self.t * 0.8 + 1.5) * 5.0, 84.0, 84.0)
+		}
+	}
+
+	fun Stats(self, y: F64) {
+		let r = self.s.round
+		self.Speedometer(485.0, y)
+		self.Left("速度", 511.0, y - 1.0, 22, MUTED, 600)
+		let unit = if r.lesson.kind == model.HANZI { "字/分" } else { "WPM" }
+		self.Left(N(r.Speed()) + " " + unit, 568.0, y - 2.0, 25, WHITE, 700)
+		self.c.Line(703.0, y - 13.0, 703.0, y + 13.0, 0x8c9eda, 0.52, 1.6)
+		self.Aim(750.0, y)
+		self.Left("准确率", 776.0, y - 1.0, 22, MUTED, 600)
+		self.Left(N(r.Accuracy()) + "%", 858.0, y - 2.0, 25, MINT, 700)
+		self.c.Line(959.0, y - 13.0, 959.0, y + 13.0, 0x8c9eda, 0.52, 1.6)
+		self.Flame(1005.0, y)
+		self.Left("连击", 1030.0, y - 1.0, 22, MUTED, 600)
+		self.Left(N(r.combo), 1089.0, y - 2.0, 25, GOLD, 700)
+	}
+
+	fun Word(self, cx: F64, y: F64, w: F64, maxSize: I64) {
+		let r = self.s.round
+		let card = r.Current()
+		let n = card.chars.Len()
+		if n <= 15 {
+			self.Run(cx, y, w, maxSize, 0, n)
+			return
+		}
+		// 长句按单词换行。超出三行时窗口追随当前行，始终保留前后文。
+		let wrap = if card.ime { 16 } else { 27 }
+		let boundaries: List[I64] = [0]
+		var line = 0
+		var at = 0
+		for at < n {
+			var last = math.MinI64(n, at + wrap)
+			if last < n && !card.ime {
+				var cut = last
+				for cut > at + 12 && card.chars[cut - 1] != " " {
+					cut -= 1
+				}
+				if cut > at + 12 {
+					last = cut
+				}
+			}
+			if r.cursor >= at && r.cursor < last {
+				line = boundaries.Len() - 1
+			}
+			boundaries.Push(last)
+			at = last
+		}
+		let total = boundaries.Len() - 1
+		let a = math.ClampI64(line - 1, 0, math.MaxI64(0, total - 3))
+		let b = math.MinI64(total, a + 3)
+		let sz = if total == 1 { 46 } else { 36 }
+		for j in a..b {
+			let offset = (j - a) as F64 - (b - a - 1) as F64 * 0.5
+			self.Run(cx, y + offset * 60.0, w, sz, boundaries[j], boundaries[j + 1])
+		}
+		if total > 3 {
+			self.Text(N(line + 1) + " / " + N(total) + " 行", cx, 370.0, 17, FAINT, 600)
+		}
+	}
+
+	fun Run(self, cx: F64, y: F64, w: F64, maxSize: I64, first: I64, end: I64) {
+		let r = self.s.round
+		let card = r.Current()
+		let chars = card.chars
+		let n = end - first
+		let mono = card.ime || r.lesson.kind == model.CODE
+		let face = if card.ime {
+			700
+		} else if mono {
+			2700
+		} else {
+			1700
+		}
+		var size = maxSize
+		let factor = if card.ime { 1.15 } else { 0.72 }
+		size = math.MinI64(size, (w / (n as F64 * factor)) as I64)
+		var tracking = size as F64 * 0.062
+		let lengths: List[F64] = []
+		var total = 0.0
+		for i in first..end {
+			let width = if chars[i] == " " { 0.48 * size as F64 } else { self.c.Measure(chars[i], size, face) }
+			lengths.Push(width)
+			total += width
+		}
+		total += tracking * (n - 1) as F64
+		let k = math.Min(1.0, w / math.Max(1.0, total))
+		size = (size as F64 * k) as I64
+		tracking *= k
+		var x = cx - total * k * 0.5
+		for i in first..end {
+			let advance = lengths[i - first] * k
+			let middle = x + advance * 0.5
+			let cursor = i == r.cursor
+			let error = r.bad && r.feedback > 0 && cursor
+			let ink = if i < r.cursor {
+				MINT
+			} else if error {
+				ROSE
+			} else if cursor {
+				GOLD
+			} else {
+				0xc4cef0
+			}
+			let shake = if error && self.s.options.motion { math.Sin(r.feedback as F64 * 0.05) * r.feedback as F64 / 98.0 } else { 0.0 }
+			if chars[i] == " " {
+				self.c.Dot(middle, y + size as F64 * 0.08, math.Max(2.3, size as F64 * 0.064), ink, if cursor { 1.0 } else { 0.58 })
+			} else {
+				self.Text(chars[i], middle + shake, y + math.Min(4.0, size as F64 * 0.027), size, 0x121535, face)
+				self.Text(chars[i], middle + shake, y - 1.0, size, ink, face)
+			}
+			if cursor {
+				let lineY = y + size as F64 * 0.51
+				let lineW = math.Max(16.0, advance * 0.92)
+				self.c.Glow(middle, lineY, lineW, 16.0, ink, 0.28)
+				self.c.Fill(Center(middle, lineY, lineW, math.Max(4.0, size as F64 * 0.048)), 4.0, ink)
+			}
+			x += advance + tracking
+		}
+	}
+
+	fun Translation(self, y: F64) {
+		let r = self.s.round
+		let card = r.Current()
+		let hint = if r.bad && r.feedback > 0 {
+			"再试一次"
+		} else if r.lesson.kind == model.CODE {
+			if r.index == 0 {
+				"按提示敲一行，看看机器人会说什么"
+			} else {
+				"模拟结果   " + r.lesson.cards[r.index - 1].hint
+			}
+		} else if card.hint != "" {
+			card.hint
+		} else {
+			r.lesson.guide
+		}
+		let text = model.Short(hint, 32)
+		let sz = if model.Glyphs(text).Len() > 13 { 22 } else { 27 }
+		let speak = r.lesson.kind == model.WORDS || r.lesson.kind == model.TEXT
+		let w = self.c.Measure(text, sz, 600)
+		let col = if r.bad && r.feedback > 0 {
+			ROSE
+		} else if self.Hot(client.READ) {
+			GOLD
+		} else {
+			0xe1e8ff
+		}
+		if speak {
+			self.Link(Center(800.0, y, w + 80.0, 58.0), client.READ)
+			self.Audio(800.0 - w * 0.5 - 14.0, y, 0.88, col, false)
+		}
+		self.Text(text, if speak { 821.0 } else { 800.0 }, y - 1.0, sz, col, 600)
+	}
+
+	fun Play(self) {
+		self.Space(true)
+		self.PlayArea()
+		self.Header()
+		self.Stats(if self.s.round.lesson.mode == model.RAIN {
+			482.0
+		} else if self.s.round.full {
+			468.0
+		} else {
+			479.0
+		})
+		self.Keyboard()
+	}
+}
+
+internal fun Draw(c: gfx.Canvas, a: assets.Art, s: ^client.Session) {
+	s.targets.Clear()
+	let v = Scene{
+		c: c
+		a: a
+		s: s
+		t: if s.options.motion { s.time } else { 0.0 }
+	}
+	if s.page == client.HOME {
+		v.Home()
+	} else if s.page == client.GUIDE {
+		v.Guide()
+	} else if s.page == client.MAP {
+		v.Map()
+	} else if s.page == client.GAMES {
+		v.Games()
+	} else if s.page == client.REPORT {
+		v.Report()
+	} else if s.page == client.RESULT {
+		v.Result()
+	} else if s.page == client.PAUSE {
+		v.Paused()
+	} else if s.page == client.DOCK {
+		v.Dock()
+	} else if s.page == client.CUSTOM {
+		v.Custom()
+	} else if s.page == client.SETTINGS {
+		v.Settings()
+	} else {
+		v.Play()
+	}
+	v.Notice()
+}

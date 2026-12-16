@@ -1,0 +1,114 @@
+//! 单线程设备持有两个工厂及字体缓存。OpenDevice 与 Dispose 在同一线程配对。
+@file:Unsafe
+
+import std.ffi
+import src.platform
+
+internal struct Device {
+	initialized: Bool
+	factory: I64
+	text: I64
+	fonts: Map[I64, I64]
+}
+
+internal fun OpenDevice() -> Device {
+	let fonts: Map[I64, I64] = [:]
+	if comInit(0, 2) < 0 {
+		return Device{
+			initialized: false
+			factory: 0
+			text: 0
+			fonts: fonts
+		}
+	}
+	let iid: Array[U32, 4] = [0x06152247, 0x465a6f50, 0x8b114592, 0x07603bfd]
+	let txt: Array[U32, 4] = [0xb859ee5a, 0x4b5bd838, 0xdc1ae8a2, 0x48db937d]
+	var d2d: I64 = 0
+	var write: I64 = 0
+	_ = d2dCreate(0, iid.AsPtr(), 0, &d2d)
+	_ = dwriteCreate(0, txt.AsPtr(), &write)
+	Device{
+		initialized: true
+		factory: d2d
+		text: write
+		fonts: fonts
+	}
+}
+
+def Device {
+	fun Measure(self, s: String, size: I64, weight: I64) -> F64 {
+		if s.Len() == 0 { return 0.0 }
+		let format = self.Font(size, weight, LEFT)
+		if format == 0 { return 0.0 }
+		var buf: Array[U16, 512] = Array.Zero()
+		let n = platform.Wide(s, buf.AsPtr(), 512)
+		var layout: I64 = 0
+		let create = Method(self.text, 18) as ffi.CFunc[(I64, *U16, U32, I64, F32, F32, *I64) -> I32]
+		if create.Call(self.text, buf.AsPtr(), n as U32, format, 2048.0 as F32, 128.0 as F32, &layout) < 0 {
+			return 0.0
+		}
+		var metrics: Array[F32, 9] = Array.Zero()
+		let read = Method(layout, 60) as ffi.CFunc[(I64, *F32) -> I32]
+		_ = read.Call(layout, metrics.AsPtr())
+		Release(layout)
+		metrics[3] as F64
+	}
+
+	internal fun Ready(self) -> Bool {
+		self.factory != 0 && self.text != 0
+	}
+
+	internal fun Dispose(self) {
+		for font in self.fonts.Values() {
+			Release(font)
+		}
+		Release(self.text)
+		Release(self.factory)
+		if self.initialized {
+			comClose()
+		}
+	}
+
+	internal fun WindowCanvas(self, hwnd: I64, w: I64, h: I64) -> Canvas {
+		let props = TargetProps{}
+		let window = WindowProps{ hwnd: hwnd; width: w as U32; height: h as U32 }
+		let create = Method(self.factory, 14) as ffi.CFunc[(I64, *TargetProps, *WindowProps, *I64) -> I32]
+		var target: I64 = 0
+		_ = create.Call(self.factory, &props, &window, &target)
+		Surface(self, target)
+	}
+
+	internal fun EmptyCanvas(self) -> Canvas {
+		Surface(self, 0)
+	}
+
+	fun Font(self, size: I64, weight: I64, align: I64) -> I64 {
+		let key = size * 100000 + weight * 10 + align
+		if let .Some(found) = self.fonts.Get(key) {
+			return found
+		}
+		var family: Array[U16, 64] = Array.Zero()
+		var locale: Array[U16, 16] = Array.Zero()
+		let typeface = if weight >= 2000 {
+			"Consolas"
+		} else if weight >= 1000 {
+			"Century Gothic"
+		} else {
+			"Microsoft YaHei UI"
+		}
+		_ = platform.Wide(typeface, family.AsPtr(), 64)
+		_ = platform.Wide("zh-CN", locale.AsPtr(), 16)
+		var format: I64 = 0
+		let create = Method(self.text, 15) as ffi.CFunc[(I64, *U16, I64, I32, I32, I32, F32, *U16, *I64) -> I32]
+		let result = create.Call(self.text, family.AsPtr(), 0, (weight % 1000) as I32, 0, 5, size as F32, locale.AsPtr(), &format)
+		if result < 0 || format == 0 { return 0 }
+		let horizontal = Method(format, 3) as ffi.CFunc[(I64, I32) -> I32]
+		let vertical = Method(format, 4) as ffi.CFunc[(I64, I32) -> I32]
+		let wrap = Method(format, 5) as ffi.CFunc[(I64, I32) -> I32]
+		_ = horizontal.Call(format, align as I32)
+		_ = vertical.Call(format, 2)
+		_ = wrap.Call(format, 1)
+		self.fonts.Set(key, format)
+		format
+	}
+}

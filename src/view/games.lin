@@ -1,0 +1,158 @@
+import core.math
+import src.assets
+import src.client
+import src.model
+import src.course
+
+def Scene {
+	fun Games(self) {
+		let s = self.s
+		self.Space(false)
+		self.Nav("游戏中心", "挑一个挑战，边玩边练")
+		self.Left("选择难度", 96.0, 160.0, 23, WHITE, 600)
+		for j in 0..3 {
+			self.Chip(Box(225.0 + j as F64 * 146.0, 135.0, 128.0, 50.0), client.MODE + j, course.Difficulty(j), s.options.difficulty == j)
+		}
+		self.Right("按 1 – 3 也能开始", 1502.0, 160.0, 20, MUTED, 500)
+		let a: List[String] = ["按对字母，接住下落的流星。", "拼完单词，飞船就向前冲。", "看看小猫想要吃点什么。"]
+		let b: List[String] = ["漏掉的字母可以在终点重练。", "试试能否比对手先到终点。", "整单拼对，收获一颗爱心。"]
+		let labels: List[String] = ["24 颗流星", "10 个单词", "8 份订单"]
+		for i in 0..3 {
+			let x = 94.0 + i as F64 * 481.0
+			let id = client.MINI + i + 1
+			let r = Box(x, 224.0, 450.0, 562.0)
+			let u = r.Cx()
+			self.Link(r, id)
+			self.Panel(r, 35.0, self.Hot(id))
+			self.c.Glow(u, 383.0, 222.0, 166.0, if i == 0 {
+				0x9a52dd
+			} else if i == 1 {
+				0x3984dc
+			} else {
+				0xec62b9
+			}, 0.53)
+			self.Left(labels[i], x + 31.0, 262.0, 20, MUTED, 600)
+			self.Right("最高 " + N(s.profile.scores[i]) + " 分", x + 419.0, 262.0, 20, GOLD, 600)
+			let bob = math.Sin(self.t * 1.95 + i as F64) * 6.0
+			if i == 0 {
+				self.Meteor(u, 386.0 + bob, 144.0, "F")
+				self.Meteor(u - 125.0, 337.0 - bob, 80.0, "J")
+				self.Meteor(u + 118.0, 403.0 - bob, 84.0, "K")
+			} else if i == 1 {
+				self.c.Clip(r.Inset(3.0))
+				self.Ship(u - 67.0, 345.0, 0.51, 1)
+				self.Ship(u + 58.0, 377.0, 0.79, 0)
+				self.c.Unclip()
+			} else {
+				self.Sprite(assets.CAT, u - 48.0, 394.0 + bob, 191.0, 191.0)
+				self.Sprite(assets.ICON + 5, u + 66.0, 406.0, 133.0, 133.0)
+				self.Sprite(assets.ICON + 8, u + 54.0, 334.0 - bob, 58.0, 58.0)
+			}
+			self.Text(course.GameName(i + 1), u, 523.0, 35, WHITE, 700)
+			self.Text(a[i], u, 587.0, 22, MUTED, 500)
+			self.Text(b[i], u, 623.0, 22, MUTED, 500)
+			self.Button(Center(u, 711.0, 299.0, 62.0), id, "开始挑战", self.Hot(id))
+		}
+	}
+
+	fun Meteor(self, x: F64, y: F64, size: F64, letter: String) {
+		let c = self.c
+		let k = size / 144.0
+		c.Glow(x, y, size * 0.84, size * 0.75, 0xff853c, 0.43)
+		c.Stroke(x - 21.0 * k, y - 30.0 * k, x + 53.0 * k, y - 94.0 * k, 0xff9b61, 0.45, 12.0 * k)
+		c.Stroke(x - 10.0 * k, y + 2.0 * k, x + 69.0 * k, y - 76.0 * k, 0xffde6a, 0.66, 5.0 * k)
+		self.Sprite(assets.ICON + 9, x, y, size, size)
+		self.Text(letter, x - 2.0 * k, y - 3.0 * k, (size * 0.37) as I64, WHITE, 1700)
+	}
+
+	fun Rain(self) {
+		let r = self.s.round
+		let u = r.fall as F64 / r.Limit() as F64
+		let m = if self.s.options.motion { u } else { 0.3 }
+		let x = if self.s.options.motion { 610.0 + ((r.index * 197 + 190) % 381) as F64 } else { 800.0 }
+		let y = 222.0 + m * 114.0
+		let c = self.c
+		self.Globe(7, 1344.0, 293.0, 194.0)
+		self.Ship(238.0, 308.0, 0.83, self.s.options.skin)
+		self.Meteor(x, y, 164.0, model.KeyName(model.KeyIndex(r.Next())))
+		c.Stroke(454.0, 407.0, 1146.0, 407.0, 0x6677bd, 0.43, 6.0)
+		let color = if u > 0.75 { ROSE } else { MINT }
+		c.Stroke(454.0, 407.0, 1146.0 - 692.0 * u, 407.0, color, 0.9, 6.0)
+		let text = if !r.Started() { "按下第一个字母，开始接流星" } else { "已接住 " + N(r.index - r.lost) + " 颗    ·    漏掉 " + N(r.lost) + " 颗" }
+		self.Text(text, 800.0, 443.0, 20, if r.bad { ROSE } else { WHITE }, 600)
+		if r.index + 1 < r.lesson.cards.Len() {
+			self.Text("下一颗", 1108.0, 209.0, 18, MUTED, 500)
+			self.Cap(Center(1108.0, 270.0, 71.0, 64.0), model.KeyName(model.KeyIndex(r.lesson.cards[r.index + 1].text)), 0, 0, false)
+		}
+	}
+
+	fun Race(self) {
+		let r = self.s.round
+		let c = self.c
+		for i in 0..2 {
+			let y = 148.0 + 70.0 * i as F64
+			for j in 0..65 {
+				c.Dot(260.0 + 17.0 * j as F64, y, 2.1, 0x95a9eb, 0.68)
+			}
+			let distance = if i == 0 { r.Progress() } else { r.Rival() }
+			let skin = if i == 0 { self.s.options.skin } else { (self.s.options.skin + 1) % 3 }
+			self.Right(if i == 0 { "我的飞船" } else { "对手" }, 194.0, y, 20, if i == 0 { MINT } else { MUTED }, 600)
+			self.Ship(260.0 + 1086.0 * math.Min(1.0, distance), y - 7.0, 0.296, skin)
+		}
+		for j in 0..9 {
+			for i in 0..2 {
+				c.Fill(Box(1398.0 + 14.0 * i as F64, 119.0 + 14.0 * j as F64, 14.0, 14.0), 0.0, if (i + j) % 2 == 0 { WHITE } else { 0x293773 })
+			}
+		}
+		self.Word(800.0, 314.0, 848.0, 101)
+		self.Translation(410.0)
+		self.Text(if r.Rival() >= 1.0 { "继续完成航程" } else { "对手   " + N(10 + r.level * 8) + " WPM" }, 1330.0, 298.0, 20, MUTED, 500)
+	}
+
+	fun Cafe(self) {
+		let r = self.s.round
+		let t = self.t
+		let c = self.c
+		self.Panel(Box(125.0, 131.0, 257.0, 72.0), 29.0, false)
+		self.Text("我想要" + r.Current().hint + "！", 253.0, 166.0, 24, WHITE, 700)
+		c.Triangle(231.0, 199.0, 260.0, 199.0, 239.0, 221.0, PANEL)
+		self.Sprite(assets.CAT, 249.0, 359.0 + math.Sin(t * 2.4) * 8.0, 249.0, 249.0)
+		c.Oval(1334.0, 370.0, 134.0, 26.0, 0xaebff9, 0.77)
+		c.Oval(1334.0, 366.0, 129.0, 19.0, 0xe0e6ff, 0.96)
+		self.a.Meal(c, r.Current().meal, Center(1334.0, 293.0 + math.Sin(t * 2.1) * 4.0, 211.0, 211.0))
+		for i in 0..8 {
+			self.a.Draw(c, assets.ICON + 8, 632.0 + 48.0 * i as F64, 150.0, 42.0, 42.0, if i < r.clean { 1.0 } else { 0.28 })
+		}
+		self.Word(800.0, 273.0, 673.0, 123)
+		self.Translation(405.0)
+	}
+
+	fun PlayArea(self) {
+		let r = self.s.round
+		let mode = r.lesson.mode
+		if mode == model.RAIN {
+			self.Rain()
+		} else if mode == model.RACE {
+			self.Race()
+		} else if mode == model.CAFE {
+			self.Cafe()
+		} else {
+			self.Flight()
+			self.Word(800.0, 270.0, 685.0, 153)
+			self.Translation(405.0)
+		}
+		if r.burst > 0 && self.s.options.motion {
+			self.Confetti(800.0, 340.0, 1.0 - r.burst as F64 / 610.0, 12)
+		}
+	}
+
+	fun Confetti(self, x: F64, y: F64, u: F64, n: I64) {
+		for j in 0..n {
+			let a = j as F64 * 1.583
+			let k = 0.63 + 0.9 * math.Sin(j as F64 * 0.42)
+			let px = x + (290.0 + 180.0 * u * k) * math.Cos(a)
+			let py = y - 54.0 - 175.0 * u * (1.0 + math.Sin(a)) + 240.0 * u * u
+			self.Spark(px, py, (5.0 + 4.0 * k) * (1.0 - u), if j % 2 == 0 { GOLD } else { MINT }, 1.0 - u)
+		}
+	}
+}

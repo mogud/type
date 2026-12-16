@@ -1,0 +1,45 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.practice
+
+@Test
+fun RoundTrip(t: ^testing.Test) {
+	let p = practice.EmptyProfile()
+	p.stars = 116
+	p.options.sound = false
+	p.options.skin = 1
+	p.levels[2] = 3
+	p.custom = "planet\t行星\n举头望明月，"
+	p.history.Push(box practice.Day{
+		date: 11224
+		ms: 8180
+		best: 12
+		backspaces: 11
+	})
+	p.stats[3].delay = 1213
+	let raw = Encode(p)
+	if let .Some(u) = Decode(raw) {
+		t.Equal(u.stars, 116)
+		t.Assert(!u.options.sound)
+		t.Equal(u.options.skin, 1)
+		t.Equal(u.levels[2], 3)
+		t.Equal(u.custom, p.custom)
+		t.Equal(u.history[0].best, 12)
+		t.Equal(u.stats[3].delay, 1213)
+		t.Equal(Encode(u), raw)
+	} else {
+		t.Fail("saved data was rejected")
+	}
+	if let .Some(_) = Decode(raw + "!") {
+		t.Fail("corrupt data accepted")
+	}
+	if let .Some(_) = Decode("TypeQuest/2") {
+		t.Fail("unknown format accepted")
+	}
+	if let .Some(e) = Decode(Encode(practice.EmptyProfile())) {
+		t.Equal(e.custom, "")
+	} else {
+		t.Fail("empty profile rejected")
+	}
+}

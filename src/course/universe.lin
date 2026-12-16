@@ -1,0 +1,59 @@
+//! 每个世界四节课。编号稳定，存档只记录编号和掌握程度。
+internal const WORLDS: I64 = 9
+internal const LEVELS: I64 = 36
+internal const WEAK: I64 = 100
+internal const CUSTOM: I64 = 101
+internal const AGAIN: I64 = 102
+internal const GAME: I64 = 110
+
+internal fun World(i: I64) -> String {
+	match i {
+		0 => "地球基地"
+		1 => "月球营地"
+		2 => "森林星"
+		3 => "沙海星"
+		4 => "冰川星"
+		5 => "海蓝星"
+		6 => "土星环"
+		7 => "银河深处"
+		_ => "机器星"
+	}
+}
+
+internal fun Skill(i: I64) -> String {
+	match i {
+		0 => "认识键盘"
+		1 => "基准行"
+		2 => "全键指法"
+		3 => "英语单词"
+		4 => "数字符号"
+		5 => "拼音汉字"
+		6 => "中英短文"
+		7 => "盲打挑战"
+		_ => "Lin 编程"
+	}
+}
+
+internal fun GameName(mode: I64) -> String {
+	match mode {
+		1 => "字母流星雨"
+		2 => "星际竞速"
+		_ => "猫咪小餐厅"
+	}
+}
+
+internal fun GameTip(mode: I64) -> String {
+	match mode {
+		1 => "在流星落地前按下对应字母，漏掉的可以再练。"
+		2 => "和蓝色飞船比一比，打完单词就能加速。"
+		_ => "照着订单拼单词，整单无误就能收获爱心。"
+	}
+}
+
+internal fun Difficulty(i: I64) -> String {
+	match i {
+		0 => "轻松"
+		1 => "标准"
+		_ => "挑战"
+	}
+}

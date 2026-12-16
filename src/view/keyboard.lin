@@ -1,0 +1,149 @@
+import std.strings
+import src.model
+import src.client
+
+fun FingerTint(i: I64) -> I64 {
+	match model.Finger(i) {
+		0 => 0xffa5c6
+		7 => 0xffa5c6
+		1 => 0xc1a0ff
+		6 => 0xc1a0ff
+		2 => 0x78cbff
+		5 => 0x78cbff
+		3 => 0x69f1d2
+		4 => 0x69f1d2
+		_ => GOLD
+	}
+}
+
+def Scene {
+	fun Cap(self, r: model.Box, label: String, state: I64, line: I64, compact: Bool) {
+		let c = self.c
+		let lit = state == 1
+		let pressed = state == 2
+		let wrong = state == 3
+		let d = if compact { 11.0 } else { 14.0 }
+		let drop = if pressed || wrong { 5.0 } else { 0.0 }
+		let face = Box(r.x, r.y + drop, r.w, r.h - 6.0)
+		let deep = if lit {
+			0xd68d36
+		} else if pressed {
+			0x258e99
+		} else if wrong {
+			0x9a466d
+		} else {
+			0x121936
+		}
+		let ink = if lit {
+			0x412f29
+		} else if pressed {
+			0x102145
+		} else {
+			WHITE
+		}
+		c.Tint(Box(r.x - 1.0, r.y + 3.0, r.w + 2.0, r.h + 3.0), d + 2.0, 0x070b29, 0.51)
+		c.Fill(Box(r.x, r.y + 6.0, r.w, r.h - 6.0), d, deep)
+		if lit {
+			c.Glow(r.Cx(), r.Cy(), r.w * 1.26, r.h * 1.34, 0xffbe46, 0.6)
+			c.Shade(face, d, model.Gradient(0xfff6af, 0xffe477, 0xffd45b, 0xffcb50, 0xffbe43), true)
+			c.Outline(face, d, 0xffed98, 1.0, 2.0)
+			self.Spark(face.Right() - 7.0, face.y + 3.0, 9.0, 0xfffbd1, 1.0)
+		} else if pressed || wrong {
+			c.Fill(face, d, if wrong { 0xc3486a } else { MINT })
+		} else {
+			c.Shade(face, d, model.Gradient(0x41518b, 0x38497e, 0x304173, 0x2b3969, 0x263463), true)
+			c.Outline(face, d, 0x869eff, 0.44, 1.3)
+			c.Line(face.x + d, face.y + 1.0, face.Right() - d, face.y + 1.0, 0xdde6ff, 0.32, 1.0)
+		}
+		if line != 0 {
+			c.Fill(Center(r.Cx(), face.Bottom() - 5.0, if label == "F" || label == "J" { 28.0 } else { 15.0 }, 3.0), 1.5, line)
+		}
+		if label == " " {
+			let x = r.Cx()
+			let y = face.Cy()
+			c.Stroke(x - 25.0, y - 3.0, x - 25.0, y + 4.0, ink, 0.73, 2.7)
+			c.Stroke(x - 25.0, y + 4.0, x + 25.0, y + 4.0, ink, 0.73, 2.7)
+			c.Stroke(x + 25.0, y - 3.0, x + 25.0, y + 4.0, ink, 0.73, 2.7)
+		} else {
+			let n = if label.Len() > 1 {
+				19
+			} else if compact {
+				23
+			} else {
+				29
+			}
+			self.Text(label, r.Cx(), face.Cy() - 1.0, n, ink, 700)
+		}
+	}
+
+	fun Row(self, text: String, x: F64, y: F64, step: F64, h: F64, goal: I64, compact: Bool) {
+		let r = self.s.round
+		let visible = self.s.options.hints
+		for i in 0..text.Len() {
+			let ch = text.Slice(i, i + 1)
+			let key = model.KeyIndex(ch)
+			let label = if key == goal && model.Shift(r.Next()) && visible { r.Next() } else { ch.ToUpper() }
+			let shape = Box(x + i as F64 * step, y, step - 10.0, h)
+			let active = visible && key == goal
+			let down = r.lastKey == key && r.feedback > 80 && self.s.options.motion
+			let state = if active {
+				1
+			} else if down && r.bad {
+				3
+			} else if down {
+				2
+			} else {
+				0
+			}
+			var line = if ch == "f" || ch == "j" { 0x93ade4 } else { 0 }
+			if visible && r.lesson.kind == model.KEYS {
+				line = FingerTint(key)
+			}
+			if active && line != 0 {
+				line = 0xa7742a
+			}
+			self.Cap(shape, label, state, line, compact)
+		}
+	}
+
+	fun Keyboard(self) {
+		let s = self.s
+		let r = s.round
+		let ch = r.Next()
+		let key = model.KeyIndex(ch)
+		let show = s.options.hints
+		let compact = r.full
+		let shift = show && model.Shift(ch)
+		let left = model.Finger(key) >= 4
+		if r.Current().ime {
+			self.Text(if s.composing { "正在选字，确认后继续" } else { "切换到中文输入法，选好字后再上屏" }, 800.0, 642.0, 29, WHITE, 700)
+			self.Text("可以一次输入多个字，输入法候选词不会计入成绩", 800.0, 698.0, 22, MUTED, 500)
+		} else if !s.options.keyboard || r.lesson.kind == model.BLIND {
+			self.Text("眼睛看屏幕，食指回到 F 和 J", 800.0, 656.0, 25, MUTED, 600)
+		} else if compact {
+			self.Row(model.TOP, 239.0, 516.0, 78.0, 56.0, key, true)
+			self.Row(model.HIGH, 356.0, 581.0, 78.0, 56.0, key, true)
+			self.Row(model.HOME, 375.5, 646.0, 78.0, 56.0, key, true)
+			self.Row(model.LOW, 414.5, 711.0, 78.0, 56.0, key, true)
+			self.Cap(Box(239.0, 711.0, 165.5, 56.0), "Shift", if shift && left { 1 } else { 0 }, 0, true)
+			self.Cap(Box(1194.5, 711.0, 165.5, 56.0), "Shift", if shift && !left { 1 } else { 0 }, 0, true)
+			self.Cap(Box(579.0, 776.0, 442.0, 47.0), " ", if show && ch == " " { 1 } else { 0 }, 0, true)
+		} else {
+			self.Row("qwertyuiop", 296.0, 533.0, 102.0, 72.0, key, false)
+			self.Row("asdfghjkl", 333.0, 616.0, 102.0, 72.0, key, false)
+			self.Row("zxcvbnm", 398.0, 699.0, 102.0, 72.0, key, false)
+			self.Cap(Box(576.0, 782.0, 448.0, 50.0), " ", if show && ch == " " { 1 } else { 0 }, 0, false)
+		}
+		if !r.Current().ime && r.lesson.kind != model.BLIND {
+			let tip = if !show {
+				"显示指法提示"
+			} else if shift {
+				if left { "左 Shift  +  " } else { "右 Shift  +  " } + model.FingerName(key) + "   " + model.KeyName(key)
+			} else {
+				model.FingerName(key) + "   " + model.KeyName(key)
+			}
+			self.Link(Center(800.0, 865.0, 395.0, 48.0), client.HINT)
+			self.Text(tip, 800.0, 863.0, 20, if self.Hot(client.HINT) { GOLD } else { MUTED }, 600)
+		}
+	}
+}

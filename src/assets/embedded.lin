@@ -1,0 +1,98 @@
+@Embed("pictures/sky.png")
+const IMG_SKY: String
+
+@Embed("pictures/planet.png")
+const IMG_PLANET: String
+
+@Embed("pictures/star.png")
+const IMG_STAR: String
+
+@Embed("pictures/jet.png")
+const IMG_JET: String
+
+@Embed("pictures/cat.png")
+const IMG_CAT: String
+
+@Embed("pictures/ship0.png")
+const IMG_SHIP0: String
+
+@Embed("pictures/ship1.png")
+const IMG_SHIP1: String
+
+@Embed("pictures/ship2.png")
+const IMG_SHIP2: String
+
+@Embed("pictures/moon0.png")
+const IMG_MOON0: String
+
+@Embed("pictures/moon1.png")
+const IMG_MOON1: String
+
+@Embed("pictures/moon2.png")
+const IMG_MOON2: String
+
+@Embed("pictures/moon3.png")
+const IMG_MOON3: String
+
+@Embed("pictures/moon4.png")
+const IMG_MOON4: String
+
+@Embed("pictures/ground.png")
+const IMG_GROUND: String
+
+@Embed("pictures/world0.png")
+const IMG_WORLD0: String
+
+@Embed("pictures/world1.png")
+const IMG_WORLD1: String
+
+@Embed("pictures/world2.png")
+const IMG_WORLD2: String
+
+@Embed("pictures/world3.png")
+const IMG_WORLD3: String
+
+@Embed("pictures/world4.png")
+const IMG_WORLD4: String
+
+@Embed("pictures/world5.png")
+const IMG_WORLD5: String
+
+@Embed("pictures/world7.png")
+const IMG_WORLD7: String
+
+@Embed("pictures/world8.png")
+const IMG_WORLD8: String
+
+@Embed("pictures/icon0.png")
+const IMG_ICON0: String
+
+@Embed("pictures/icon1.png")
+const IMG_ICON1: String
+
+@Embed("pictures/icon2.png")
+const IMG_ICON2: String
+
+@Embed("pictures/icon3.png")
+const IMG_ICON3: String
+
+@Embed("pictures/icon4.png")
+const IMG_ICON4: String
+
+@Embed("pictures/icon5.png")
+const IMG_ICON5: String
+
+@Embed("pictures/icon6.png")
+const IMG_ICON6: String
+
+@Embed("pictures/icon7.png")
+const IMG_ICON7: String
+
+@Embed("pictures/icon8.png")
+const IMG_ICON8: String
+
+@Embed("pictures/icon9.png")
+const IMG_ICON9: String
+
+@Embed("pictures/meals.png")
+const IMG_MEALS: String

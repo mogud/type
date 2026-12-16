@@ -1,0 +1,97 @@
+//! SAPI 异步朗读。强制普通文本模式，即使自选词表包含 XML 也不会被当成语音指令。
+@file:Unsafe
+
+import src.platform
+import src.client
+import std.ffi
+
+@Extern("CoCreateInstance", lib: "ole32")
+fun createSpeech(cls: *U32, outer: I64, ctx: U32, iid: *U32, voice: *I64) -> I32
+
+fun SpeechRelease(p: I64) {
+	if p == 0 { return }
+	let table = *(p as *I64)
+	let release = (table as *I64)[2] as ffi.CFunc[(I64) -> U32]
+	_ = release.Call(p)
+}
+
+// 只给当前 ISpVoice 选声音，不改系统默认语音。不提供英语包时仍可使用系统默认值。
+fun PreferEnglish(voice: I64) -> Bool {
+	let cls: Array[U32, 4] = [0xa910187f, 0x45ac0c7a, 0xed59cc92, 0x537bb7af]
+	let iid: Array[U32, 4] = [0x2d3d3845, 0x485039af, 0xb440f9bb, 0x1d018097]
+	var category: I64 = 0
+	if createSpeech(cls.AsPtr(), 0, 1, iid.AsPtr(), &category) < 0 { return false }
+	defer SpeechRelease(category)
+	let table = *(category as *I64)
+	let setId = (table as *I64)[15] as ffi.CFunc[(I64, *U16, I32) -> I32]
+	var name: Array[U16, 128] = Array.Zero()
+	_ = platform.Wide("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices", name.AsPtr(), 128)
+	if setId.Call(category, name.AsPtr(), 0) < 0 { return false }
+	let enumerate = (table as *I64)[18] as ffi.CFunc[(I64, *U16, I64, *I64) -> I32]
+	let languages: List[String] = ["Language=409", "Language=809", "Language=c09"]
+	for filter in languages {
+		var tokens: I64 = 0
+		_ = platform.Wide(filter, name.AsPtr(), 128)
+		if enumerate.Call(category, name.AsPtr(), 0, &tokens) < 0 || tokens == 0 {
+			continue
+		}
+		let vt = *(tokens as *I64)
+		let next = (vt as *I64)[3] as ffi.CFunc[(I64, U32, *I64, *U32) -> I32]
+		var found: U32 = 0
+		var token: I64 = 0
+		let code = next.Call(tokens, 1, &token, &found)
+		SpeechRelease(tokens)
+		if code >= 0 && found == 1 && token != 0 {
+			let t = *(voice as *I64)
+			let setToken = (t as *I64)[18] as ffi.CFunc[(I64, I64) -> I32]
+			let ok = setToken.Call(voice, token) >= 0
+			SpeechRelease(token)
+			if ok { return true }
+		}
+	}
+	false
+}
+
+fun Voice() -> I64 {
+	let cls: Array[U32, 4] = [0x96749377, 0x11d23391, 0xc000e39e, 0x9673794f]
+	let iid: Array[U32, 4] = [0x6c44df74, 0x499272b9, 0x99efeca1, 0xd422046e]
+	var voice: I64 = 0
+	if createSpeech(cls.AsPtr(), 0, 1, iid.AsPtr(), &voice) < 0 { return 0 }
+	_ = PreferEnglish(voice)
+	voice
+}
+
+fun Speak(voice: I64, text: String) -> Bool {
+	if voice == 0 { return false }
+	var words: Array[U16, 512] = Array.Zero()
+	if text != "" && platform.Wide(text, words.AsPtr(), 512) == 0 { return false }
+	let table = *(voice as *I64)
+	let say = (table as *I64)[20] as ffi.CFunc[(I64, *U16, U32, I64) -> I32]
+	say.Call(voice, words.AsPtr(), 19, 0) >= 0
+}
+
+fun EndVoice(voice: I64) {
+	if voice == 0 { return }
+	_ = Speak(voice, "")
+	SpeechRelease(voice)
+}
+
+fun Announce(host: ^Host) {
+	let s = host.s
+	if s.stopVoice {
+		s.stopVoice = false
+		if s.speech == "" && host.voice != 0 {
+			_ = Speak(host.voice, "")
+		}
+	}
+	if s.speech == "" { return }
+	let text = s.speech
+	s.speech = ""
+	if host.smoke || !s.options.sound { return }
+	if host.voice == 0 {
+		host.voice = Voice()
+	}
+	if !Speak(host.voice, text) {
+		client.Notice(s, "系统朗读不可用，请检查 Windows 语音包")
+	}
+}

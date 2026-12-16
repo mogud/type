@@ -1,0 +1,88 @@
+//! 导入纯文本，每行一题。仅将目标字符与释义作为数据，绝不解释执行。
+import std.strings
+import src.model
+
+internal const MAX_BYTES: I64 = 32768
+internal const MAX_CARDS: I64 = 120
+internal const MAX_CHARS: I64 = 80
+
+internal struct Import {
+	internal error: String = ""
+	internal raw: String = ""
+	internal lesson: model.Lesson
+}
+
+fun Invalid(message: String) -> Import {
+	let cards: List[model.Card] = []
+	Import{
+		error: message
+		lesson: model.Lesson{
+		id: CUSTOM
+		kind: model.TEXT
+		title: ""
+		guide: ""
+		cards: cards
+	}
+	}
+}
+
+internal fun Parse(raw: String) -> Import {
+	if raw.Len() > MAX_BYTES {
+		return Invalid("文本超过 32 KB，请分成几次导入")
+	}
+	if !raw.IsValidUtf8() {
+		return Invalid("文件编码无法识别，请另存为 UTF-8 文本")
+	}
+	var content = raw
+	if raw.Len() >= 3 && raw.ByteAt(0) == 239 && raw.ByteAt(1) == 187 && raw.ByteAt(2) == 191 {
+		content = raw.Slice(3, raw.Len())
+	}
+	let cards: List[model.Card] = []
+	let clean: List[String] = []
+	var han = false
+	var line = 0
+	for original in content.Replace("\r\n", "\n").Replace("\r", "\n").Split("\n") {
+		line += 1
+		let row = original.Trim()
+		if row.Len() == 0 { continue }
+		if cards.Len() >= MAX_CARDS {
+			return Invalid("每次最多 120 道题，请拆分成几份")
+		}
+		let parts = row.Split("\t")
+		let text = parts[0].Trim()
+		let hint = if parts.Len() > 1 { parts[1].Trim() } else { "" }
+		let prefix = "第 " + model.Number(line) + " 行"
+		if text.Len() == 0 || parts.Len() > 2 {
+			return Invalid(prefix + "格式不对，每行只能写一个目标和一条释义")
+		}
+		for j in 0..row.Len() {
+			let b = row.ByteAt(j)
+			if b < 32 && b != 9 || b == 127 {
+				return Invalid(prefix + "含有控制字符，请检查文本")
+			}
+		}
+		let card = model.Target(text, hint)
+		if card.chars.Len() > MAX_CHARS {
+			return Invalid(prefix + "超过 80 个字符，请换行拆开")
+		}
+		if model.Glyphs(hint).Len() > 50 {
+			return Invalid(prefix + "释义太长，请缩短到 50 字以内")
+		}
+		if card.ime {
+			han = true
+		}
+		cards.Push(card)
+		clean.Push(row)
+	}
+	if cards.Len() == 0 {
+		return Invalid("没有读到题目，请先输入文字")
+	}
+	let lesson = model.Lesson{
+		id: CUSTOM
+		title: "我的练习"
+		guide: "按照屏幕上的文字输入"
+		kind: if han { model.HANZI } else { model.TEXT }
+		cards: cards
+	}
+	Import{ lesson: lesson; raw: String.Join(clean, "\n") }
+}

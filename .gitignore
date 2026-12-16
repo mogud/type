@@ -1,0 +1,6 @@
+.lin/
+*.exe
+*.out
+*.lbc
+*.linmeta
+dist/

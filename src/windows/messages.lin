@@ -1,0 +1,152 @@
+//! 以客户区坐标接收 Win32 消息，经过等比缩放的逆变换再交给客户端。
+@file:Unsafe
+
+import src.client
+
+fun Pointer(hwnd: I64, host: ^Host, msg: U32, lp: I64) {
+	let f = client.Fit(host.width, host.height)
+	let x = ((lp & 65535) as I16 as F64 - f.x) / f.scale
+	let y = ((lp >> 16 & 65535) as I16 as F64 - f.y) / f.scale
+	let s = host.s
+	if msg == WM_MOUSEMOVE {
+		if !host.tracking && !host.smoke {
+			var data: Array[I64, 3] = [0x200000018, hwnd, 0]
+			host.tracking = trackMouse(data.AsPtr()) != 0
+		}
+		client.Move(s, x, y)
+	} else if msg == WM_LBUTTONDOWN {
+		client.Press(s, x, y)
+		if s.down != 0 && !host.smoke {
+			_ = capture(hwnd)
+		}
+	} else {
+		client.Release(s, x, y)
+		if !host.smoke {
+			_ = releaseCapture()
+		}
+	}
+}
+
+fun WindowProc(hwnd: I64, msg: U32, wp: I64, lp: I64) -> I64 {
+	if msg == WM_GETMINMAXINFO {
+		let limits = lp as *I32
+		limits[6] = 800
+		limits[7] = 490
+		return 0
+	}
+	if msg == WM_ERASEBKGND { return 1 }
+	if msg == WM_DESTROY {
+		_ = killTimer(hwnd, 1)
+		postQuit(0)
+		return 0
+	}
+	if let .Some(host) = windowHost {
+		let s = host.s
+		if msg == WM_CLOSE {
+			client.Closing(s)
+			if host.ascii {
+				_ = associate(hwnd, host.ime)
+				host.ascii = false
+			}
+			_ = destroyWindow(hwnd)
+			return 0
+		}
+		if msg == WM_DROPFILES {
+			Dropped(s, wp)
+			Dispatch(hwnd, host)
+			return 0
+		}
+		if msg == WM_IME_STARTCOMPOSITION && s.page == client.PLAY {
+			s.composing = true
+			PlaceIme(hwnd, host)
+		}
+		if msg == WM_IME_ENDCOMPOSITION {
+			s.composing = false
+		}
+		if msg == WM_IME_COMPOSITION && lp & 0x800 != 0 && s.page == client.PLAY {
+			if ResultIme(hwnd, host) {
+				Dispatch(hwnd, host)
+				return 0
+			}
+		}
+		// 某些输入法只发送 WM_IME_CHAR。在这里消费，避免再由默认过程转发成 WM_CHAR。
+		if msg == WM_IME_CHAR || msg == WM_CHAR {
+			if msg == WM_IME_CHAR || lp & 0x40000000 == 0 {
+				Character(host, wp)
+				Dispatch(hwnd, host)
+			}
+			return 0
+		}
+		if msg == WM_SIZE {
+			if wp != 1 {
+				host.width = lp & 65535
+				host.height = lp >> 16 & 65535
+				if host.canvas.Valid() && host.width > 0 && host.height > 0 {
+					if !host.canvas.Resize(host.width, host.height) {
+						DropTarget(host)
+					}
+				}
+				_ = invalidate(hwnd, 0, 0)
+			}
+			return 0
+		}
+		if msg == WM_DPICHANGED {
+			let pos = lp as *I32
+			_ = positionWindow(hwnd, 0, pos[0], pos[1], pos[2] - pos[0], pos[3] - pos[1], 0x14)
+			return 0
+		}
+		if msg == WM_PAINT {
+			var info: Array[I64, 10] = Array.Zero()
+			_ = beginPaint(hwnd, info.AsPtr())
+			_ = Paint(hwnd, host)
+			_ = endPaint(hwnd, info.AsPtr())
+			return 0
+		}
+		if msg == WM_TIMER {
+			Animate(hwnd, host)
+			return 0
+		}
+		if msg == WM_MOUSEMOVE || msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP {
+			Pointer(hwnd, host, msg, lp)
+			if msg == WM_LBUTTONUP {
+				Dispatch(hwnd, host)
+			}
+			return 0
+		}
+		if msg == WM_RBUTTONDOWN {
+			client.Key(s, 27, false)
+			Dispatch(hwnd, host)
+			return 0
+		}
+		if msg == WM_CAPTURECHANGED || msg == WM_KILLFOCUS {
+			s.down = 0
+			if msg == WM_KILLFOCUS {
+				s.hot = 0
+				host.lead = 0
+				client.Pause(s)
+				Dispatch(hwnd, host)
+			}
+		}
+		if msg == WM_MOUSELEAVE {
+			host.tracking = false
+			s.hot = 0
+
+			return 0
+		}
+		if msg == WM_SETCURSOR && lp & 65535 == HTCLIENT {
+			let hand = s.hot != 0
+			_ = setCursor(loadCursor(0, if hand { 32649 } else { 32512 }))
+			return 1
+		}
+		if msg == WM_KEYDOWN {
+			if lp & 0x40000000 == 0 {
+				if !s.composing {
+					client.Key(s, wp, keyState(17) < 0)
+					Dispatch(hwnd, host)
+				}
+			}
+			return 0
+		}
+	}
+	defaultProc(hwnd, msg, wp, lp)
+}

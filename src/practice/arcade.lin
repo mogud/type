@@ -1,0 +1,79 @@
+//! 三种玩法共用同一个判定器。难度影响题库和对手的速度，标准练习不限时。
+import core.math
+import src.model
+import src.course
+
+internal fun Arcade(mode: I64, level: I64, seed: I64, lessons: List[model.Lesson]) -> model.Lesson {
+	let cards: List[model.Card] = []
+	var v = seed % 65521 + 97
+	if mode == model.RAIN {
+		let chars = if level == 0 {
+			"asdfghjkl"
+		} else if level == 1 {
+			"abcdefghijklmnopqrstuvwxyz"
+		} else {
+			"abcdefghijklmnopqrstuvwxyz0123456789"
+		}
+		for _ in 0..24 {
+			v = (v * 131 + 313) % 65521
+			let i = v % chars.Len()
+			cards.Push(model.Target(chars.Slice(i, i + 1), ""))
+		}
+	} else if mode == model.RACE {
+		let words = lessons[12 + level].cards
+		for i in 0..10 {
+			cards.Push(words[(i + v) % words.Len()])
+		}
+	} else {
+		let food: List[String] = ["tea", "pie", "egg", "jam", "milk", "rice", "cake", "pear", "soup", "fish", "apple", "pizza", "bread", "salad", "lemon", "carrot", "juice", "banana", "cheese", "orange", "pancake", "sandwich", "cookie", "chocolate"]
+		let name: List[String] = ["茶", "派", "鸡蛋", "果酱", "牛奶", "米饭", "蛋糕", "梨", "汤", "鱼", "苹果", "披萨", "面包", "沙拉", "柠檬", "胡萝卜", "果汁", "香蕉", "奶酪", "橙子", "薄饼", "三明治", "曲奇", "巧克力"]
+		for i in 0..8 {
+			let j = level * 8 + (i + v) % 8
+			var item = model.Target(food[j], name[j])
+			item.meal = j
+			cards.Push(item)
+		}
+	}
+	model.Lesson{
+		id: course.GAME + mode
+		title: course.GameName(mode)
+		guide: course.GameTip(mode)
+		kind: if mode == model.RAIN { model.KEYS } else { model.WORDS }
+		cards: cards
+		mode: mode
+	}
+}
+
+def Round {
+	internal fun Limit(self) -> I64 {
+		math.MaxI64(900, 3900 - 1000 * self.level - self.index * 37)
+	}
+
+	internal fun Rival(self) -> F64 {
+		let pace = 10 + self.level * 8
+		self.elapsed as F64 * pace as F64 / (12000.0 * self.length as F64)
+	}
+
+	internal fun Score(self) -> I64 {
+		if self.lesson.mode == model.CAFE { return self.clean * 10 + self.best }
+		if self.lesson.mode == model.RAIN {
+			return (self.index - self.lost) * 10 + self.best * 2
+		}
+		self.Speed() + self.Accuracy() + if self.Rival() <= 1.0 { 50 } else { 0 }
+	}
+}
+
+fun Fall(r: ^Round) {
+	if r.currentErrors == 0 {
+		r.missed.Push(r.index)
+	}
+	r.lost += 1
+	r.combo = 0
+	r.currentErrors = 0
+	r.cursor = 0
+	r.index += 1
+	r.fall = 0
+	r.last = r.elapsed
+	r.bad = false
+	r.feedback = 0
+}

@@ -1,0 +1,60 @@
+//! 路径在 Finish 时填充或描边，并释放几何对象。
+@file:Unsafe
+
+import std.ffi
+
+def Canvas {
+	internal fun Path(self, x: F64, y: F64) -> Path {
+		var geo: I64 = 0
+		var sink: I64 = 0
+		let create = Method(self.dev.factory, 10) as ffi.CFunc[(I64, *I64) -> I32]
+		if create.Call(self.dev.factory, &geo) >= 0 {
+			let open = Method(geo, 17) as ffi.CFunc[(I64, *I64) -> I32]
+			if open.Call(geo, &sink) >= 0 {
+				let start = Method(sink, 5) as ffi.CFunc[(I64, I64, I32) -> Unit]
+				start.Call(sink, Packed(x, y), 0)
+			}
+		}
+		Path{ rt: self.rt; geo: geo; sink: sink }
+	}
+}
+
+internal struct Path {
+	rt: I64
+	geo: I64
+	sink: I64
+}
+
+def Path {
+	internal fun To(self, x: F64, y: F64) {
+		if self.sink == 0 { return }
+		let line = Method(self.sink, 10) as ffi.CFunc[(I64, I64) -> Unit]
+		line.Call(self.sink, Packed(x, y))
+	}
+
+	internal fun Cubic(self, x1: F64, y1: F64, x2: F64, y2: F64, x: F64, y: F64) {
+		if self.sink == 0 { return }
+		let pts: Array[PointF, 3] = [Point(x1, y1), Point(x2, y2), Point(x, y)]
+		let curve = Method(self.sink, 11) as ffi.CFunc[(I64, *PointF) -> Unit]
+		curve.Call(self.sink, pts.AsPtr())
+	}
+
+	internal fun Finish(self, brush: Brush, width: F64) {
+		if self.sink != 0 {
+			let end = Method(self.sink, 8) as ffi.CFunc[(I64, I32) -> Unit]
+			let close = Method(self.sink, 9) as ffi.CFunc[(I64) -> I32]
+			end.Call(self.sink, (width <= 0.0) as I32)
+			if close.Call(self.sink) >= 0 && brush.handle != 0 {
+				if width > 0.0 {
+					let stroke = Method(self.rt, 22) as ffi.CFunc[(I64, I64, I64, F32, I64) -> Unit]
+					stroke.Call(self.rt, self.geo, brush.handle, width as F32, 0)
+				} else {
+					let fill = Method(self.rt, 23) as ffi.CFunc[(I64, I64, I64, I64) -> Unit]
+					fill.Call(self.rt, self.geo, brush.handle, 0)
+				}
+			}
+		}
+		Release(self.sink)
+		Release(self.geo)
+	}
+}

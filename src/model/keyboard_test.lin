@@ -1,0 +1,43 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+
+@Test
+fun KeyboardMap(t: ^testing.Test) {
+	t.Equal(PLAIN, TOP + HIGH + HOME + LOW + " ")
+	t.Equal(PLAIN.Len(), 48)
+	t.Equal(PLAIN.Len(), FINGERS.Len())
+	t.Equal(SHIFTED.Len(), PLAIN.Len())
+	for i in 0..PLAIN.Len() {
+		let base = KeyAt(i)
+		let alt = SHIFTED.Slice(i, i + 1)
+		t.Equal(KeyIndex(base), i)
+		t.Equal(KeyIndex(alt), i)
+		t.Assert(!Shift(base))
+		t.Equal(Shift(alt), base != " ")
+		t.Assert(Finger(i) >= 0 && Finger(i) <= 8)
+	}
+	let groups: List[String] = ["`1qaz", "2wsx", "3edc", "45rtfgvb", "67yuhjnm", "8ik,", "9ol.", "0-=[]\\;'/", " "]
+	for i in 0..groups.Len() {
+		for ch in Glyphs(groups[i]) {
+			t.Equal(Finger(KeyIndex(ch)), i)
+		}
+	}
+	t.Equal(FingerName(KeyIndex("n")), "右手食指")
+	t.Equal(FingerName(KeyIndex("m")), "右手食指")
+	t.Equal(FingerName(KeyIndex("f")), "左手食指")
+	t.Equal(FingerName(KeyIndex(";")), "右手小指")
+	t.Equal(FingerName(KeyIndex("J")), "右手食指")
+	t.Equal(KeyIndex("地"), -1)
+	t.Equal(KeyIndex(""), -1)
+}
+
+@Test
+fun UnicodeAndClock(t: ^testing.Test) {
+	let g = Glyphs("月🚀g星")
+	t.Equal(g.Len(), 4)
+	t.Equal(g[1], "🚀")
+	t.Equal(Short("月🚀g星", 3), "月🚀…")
+	t.Equal(Clock(67000), "1:07")
+	t.Equal(Clock(899999), "14:59")
+}

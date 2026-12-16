@@ -1,0 +1,79 @@
+import core.math
+import src.model
+import src.practice
+import src.client
+import src.course
+import src.assets
+
+def Scene {
+	fun Home(self) {
+		let s = self.s
+		let c = self.c
+		let id = practice.Suggested(s.profile)
+		let i = id / 4
+		let level = s.lessons[id]
+		let day = practice.DateOf(s.profile, s.today)
+		self.Space(true)
+		self.Logo(82.0, 63.0)
+		self.Chip(Center(932.0, 61.0, 163.0, 47.0), client.HELP, "F3  指法图", false)
+		self.Chip(Box(1044.0, 38.0, 177.0, 47.0), client.PAGE + client.SETTINGS, "      飞行员  " + N(s.slot + 1), false)
+		self.Sprite(assets.CAT, 1076.0, 64.0, 42.0, 42.0)
+		self.Wallet(1384.0, 61.0)
+		self.RoundButton(client.MUTE, 1451.0, 61.0)
+		self.Gear(1534.0, 61.0)
+		// 右侧完整的可点击星球与飞行路径。
+		let lift = math.Sin(self.t * 0.82) * 9.0
+		for j in 0..72 {
+			let a = 3.96 + j as F64 * 0.071
+			c.Dot(1134.0 + 366.0 * math.Cos(a), 354.0 + 205.0 * math.Sin(a) - 70.0 * math.Cos(a), 2.0, 0xb9dfff, 0.55)
+		}
+		self.Globe(i, 1187.0, 347.0 + lift, 360.0)
+		self.Link(Center(1187.0, 347.0, 370.0, 370.0), client.PAGE + client.MAP)
+		self.Sprite(assets.MOON + 1, 1448.0, 189.0 - lift, 98.0, 98.0)
+		self.Star(913.0, 215.0 + lift, 41.0)
+		self.Star(1033.0, 155.0 - lift, 29.0)
+		self.Star(1354.0, 501.0 - lift, 34.0)
+		self.Ship(933.0, 408.0, 1.11, s.options.skin)
+		self.Link(Center(933.0, 426.0, 276.0, 245.0), client.PAGE + client.DOCK)
+		let x = 151.0
+		c.Glow(305.0, 326.0, 544.0, 292.0, 0x0d1441, 0.65)
+		self.Left("第 0" + N(i + 1) + " 站   /   09", x, 177.0, 23, MINT, 700)
+		c.Line(x + 210.0, 167.0, x + 210.0, 189.0, FAINT, 0.57, 1.5)
+		self.Left(course.Skill(i), x + 238.0, 177.0, 23, 0xccd7fc, 600)
+		self.Left(course.World(i), x - 4.0, 266.0, 84, 0x0f1536, 800)
+		self.Left(course.World(i), x - 4.0, 260.0, 84, WHITE, 800)
+		self.Left("第 " + N(id % 4 + 1) + " 关   ·   " + level.title, x + 2.0, 343.0, 30, 0xffdc79, 700)
+		self.Left(level.guide, x + 2.0, 395.0, 23, 0xdbe8ff, 500)
+		self.Button(Box(x, 451.0, 263.0, 79.0), client.START, "开始练习", true)
+		self.Button(Box(x + 286.0, 451.0, 222.0, 79.0), client.TRAIN, "每日航线", false)
+		c.Tint(Box(x, 568.0, 508.0, 52.0), 26.0, 0x0e193d, 0.59)
+		self.Left("今日练习", x + 23.0, 593.0, 19, MUTED, 600)
+		self.Progress(Box(x + 120.0, 590.0, 217.0, 9.0), day.ms as F64 / (s.options.goal * 60000) as F64, MINT)
+		self.Right(model.Clock(day.ms) + " / " + N(s.options.goal) + " 分钟", x + 485.0, 593.0, 18, WHITE, 600)
+		self.HangarBar()
+	}
+
+	fun HangarBar(self) {
+		let names: List[String] = ["课程星图", "游戏中心", "自选练习", "成长报告", "飞船机库"]
+		let hints: List[String] = ["9 站  ·  36 关", "3 个小游戏", "词表和文章", "进步与复习", "涂装和勋章"]
+		let pages: List[I64] = [client.MAP, client.GAMES, client.CUSTOM, client.REPORT, client.DOCK]
+		let strip = Box(126.0, 679.0, 1348.0, 148.0)
+		self.Panel(strip, 37.0, false)
+		for i in 0..5 {
+			let id = client.PAGE + pages[i]
+			let x = 146.0 + 262.0 * i as F64
+			let r = Box(x, 694.0, 254.0, 118.0)
+			self.Link(r, id)
+			let hot = self.Hot(id)
+			if hot {
+				self.c.Tint(r, 25.0, 0x7999ff, 0.22)
+			}
+			if i > 0 {
+				self.c.Line(x - 5.0, 717.0, x - 5.0, 789.0, 0x8eafff, 0.28, 1.4)
+			}
+			self.Sprite(assets.ICON + i, x + 60.0, 754.0 - if hot { 6.0 } else { 0.0 }, 85.0, 85.0)
+			self.Left(names[i], x + 110.0, 734.0, 26, if hot { MINT } else { WHITE }, 700)
+			self.Left(hints[i], x + 110.0, 773.0, 19, MUTED, 500)
+		}
+	}
+}

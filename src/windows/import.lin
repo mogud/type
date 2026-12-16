@@ -1,0 +1,109 @@
+//! 仅在用户主动选择、拖入或按下粘贴时读取文本。不会把剪贴板用于练习答题。
+@file:Unsafe
+
+import src.client
+import src.platform
+import src.course
+import std.ffi
+
+@Extern("GetOpenFileNameW", lib: "comdlg32")
+fun pickFile(info: *I64) -> I32
+
+@Extern("DragAcceptFiles", lib: "shell32")
+fun allowDrops(hwnd: I64, accept: I32)
+
+@Extern("DragQueryFileW", lib: "shell32")
+fun dropPath(drop: I64, index: U32, path: *U16, capacity: U32) -> U32
+
+@Extern("DragFinish", lib: "shell32")
+fun endDrop(drop: I64)
+
+@Extern("OpenClipboard", lib: "user32")
+fun clipboardOpen(hwnd: I64) -> I32
+
+@Extern("CloseClipboard", lib: "user32")
+fun clipboardClose() -> I32
+
+@Extern("GetClipboardData", lib: "user32")
+fun clipboardData(format: U32) -> I64
+
+@Extern("GlobalLock", lib: "kernel32")
+fun lock(mem: I64) -> *U16
+
+@Extern("GlobalUnlock", lib: "kernel32")
+fun unlock(mem: I64) -> I32
+
+@Extern("GlobalSize", lib: "kernel32")
+fun byteCount(mem: I64) -> I64
+
+fun Clipboard(hwnd: I64) -> String {
+	if clipboardOpen(hwnd) == 0 { return "" }
+	defer {
+		_ = clipboardClose()
+	}
+	let mem = clipboardData(13)
+	if mem == 0 { return "" }
+	let size = byteCount(mem) / 2
+	if size < 1 || size > course.MAX_BYTES + 32 { return "" }
+	let data = lock(mem)
+	if data as I64 == 0 { return "" }
+	defer {
+		_ = unlock(mem)
+	}
+	for i in 0..size {
+		if data[i] == 0 { return platform.Utf8(data) }
+	}
+	""
+}
+
+fun FileDialog(hwnd: I64) -> String {
+	var info: Array[I64, 19] = Array.Zero()
+	var filter: Array[U16, 96] = Array.Zero()
+	var title: Array[U16, 128] = Array.Zero()
+	let n = platform.Wide("UTF-8 文本 (*.txt, *.tsv)|*.txt;*.tsv|所有文件|*.*||", filter.AsPtr(), 96)
+	for i in 0..n as I64 {
+		if filter[i] == 124 {
+			filter[i] = 0
+		}
+	}
+	_ = platform.Wide("选择练习材料", title.AsPtr(), 128)
+	let memory = ffi.AllocBytes(65536)
+	if memory as I64 == 0 { return "" }
+	defer ffi.Free(memory)
+	let path = memory as *U16
+	path[0] = 0
+	info[0] = 152
+	info[1] = hwnd
+	info[3] = filter.AsPtr() as I64
+	info[5] = 1 << 32
+	info[6] = path as I64
+	info[7] = 32768
+	info[11] = title.AsPtr() as I64
+	info[12] = 0x0288180c
+	if pickFile(info.AsPtr()) == 0 { return "" }
+	platform.Utf8(path)
+}
+
+fun ImportFile(s: ^client.Session, path: String) {
+	if path == "" { return }
+	let raw = platform.Read(path, course.MAX_BYTES)
+	if raw == "" {
+		client.Notice(s, "请检查文件是否可读、非空且不超过 32 KB")
+		return
+	}
+	client.Import(s, raw)
+}
+
+fun Dropped(s: ^client.Session, drop: I64) {
+	defer endDrop(drop)
+	if s.page != client.HOME && s.page != client.CUSTOM {
+		client.Notice(s, "请先回到首页或自选练习，再拖入文本")
+		return
+	}
+	var path: Array[U16, 2048] = Array.Zero()
+	if dropPath(drop, 0xffffffff, path.AsPtr(), 0) != 1 || dropPath(drop, 0, path.AsPtr(), 2048) == 0 {
+		client.Notice(s, "每次请拖入一个 UTF-8 文本文件")
+		return
+	}
+	ImportFile(s, platform.Utf8(path.AsPtr()))
+}

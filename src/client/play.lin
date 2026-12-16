@@ -1,0 +1,222 @@
+//! 开始、暂停、结束与重练的唯一入口。普通练习和游戏共用同一套输入统计。
+import core.math
+import src.model
+import src.practice
+import src.course
+import src.platform
+
+internal fun ReadWord(s: ^Session) {
+	if s.page != PLAY || s.round.Done() { return }
+	let kind = s.round.lesson.kind
+	if kind == model.WORDS || kind == model.TEXT {
+		if !s.options.sound {
+			Notice(s, "点右上角的小喇叭打开声音")
+			return
+		}
+		s.speech = s.round.Current().text
+	}
+}
+
+fun AutoVoice(s: ^Session) {
+	if s.options.voice && s.options.sound {
+		ReadWord(s)
+	}
+}
+
+internal fun Start(s: ^Session, lesson: model.Lesson) {
+	if lesson.cards.Len() == 0 { return }
+	if s.page != RESULT && s.page != PLAY && s.page != PAUSE {
+		s.origin = s.page
+	}
+	s.round = practice.Begin(lesson)
+	s.round.level = s.options.difficulty
+	s.gain = 0
+	s.sequence += 1
+	Change(s, PLAY)
+	AutoVoice(s)
+	s.cue = BOOST
+}
+
+fun Game(s: ^Session, mode: I64) {
+	let seed = s.today + s.sequence * 977 + s.profile.rounds * 139 + s.elapsed % 5000
+	Start(s, practice.Arcade(mode, s.options.difficulty, seed, s.lessons))
+}
+
+fun Mission(s: ^Session, step: I64) {
+	s.daily = step
+	if step == 1 {
+		Start(s, practice.Review(s.profile.stats))
+	} else if step == 2 {
+		Start(s, s.lessons[practice.Suggested(s.profile)])
+	} else {
+		Game(s, 1 + s.today % 3)
+	}
+}
+
+fun Commit(s: ^Session, finished: Bool) {
+	let r = s.round
+	if r.recorded || !r.Started() { return }
+	if s.root != "" {
+		s.today = platform.Today()
+	}
+	s.gain = practice.Record(s.profile, r, s.today, finished)
+	Persist(s)
+}
+
+fun Finish(s: ^Session) {
+	Change(s, RESULT)
+	Commit(s, true)
+	s.cue = SUCCESS
+}
+
+internal fun Pause(s: ^Session) {
+	if s.page != PLAY { return }
+	Change(s, PAUSE)
+}
+
+internal fun Closing(s: ^Session) {
+	if s.page == PLAY || s.page == PAUSE || s.page == GUIDE && s.guideFrom == PLAY {
+		Commit(s, false)
+	}
+}
+
+internal fun Input(s: ^Session, text: String) {
+	if s.page == GUIDE {
+		let key = model.KeyIndex(text)
+		if key >= 0 {
+			s.focus = key
+			s.hot = 0
+		}
+		return
+	}
+	if s.page != PLAY || s.rest >= 900000 { return }
+	let r = s.round
+	for ch in model.Glyphs(text) {
+		if r.Done() || ch.Len() == 0 || ch.ByteAt(0) < 32 || ch.ByteAt(0) == 127 {
+			continue
+		}
+		let before = r.index
+		let ok = practice.Type(r, ch)
+		if !ok {
+			s.cue = MISS
+			if !r.Current().ime && s.caps {
+				Notice(s, "检查一下 Caps Lock 大写锁定键")
+			}
+			break
+		}
+		s.cue = HIT
+		if r.index != before {
+			s.cue = CORRECT
+			if r.Done() {
+				Finish(s)
+				return
+			}
+			AutoVoice(s)
+		}
+	}
+}
+
+internal fun Advance(s: ^Session, ms: I64) {
+	if ms <= 0 { return }
+	s.elapsed += ms
+	s.age += ms
+	if s.page != PAUSE {
+		s.time += math.Min(80.0, ms as F64) / 1000.0
+	}
+	s.life = math.MaxI64(0, s.life - ms)
+	if s.page != PLAY { return }
+	let r = s.round
+	if r.Started() {
+		s.rest += ms
+	}
+	if s.rest >= 900000 {
+		Pause(s)
+		Notice(s, "已经练了 15 分钟，休息一下，看看远处吧")
+		return
+	}
+	let lost = r.lost
+	practice.Tick(r, ms)
+	if r.lost > lost {
+		s.cue = MISS
+	}
+	if r.Done() {
+		Finish(s)
+	}
+}
+
+fun Leave(s: ^Session) {
+	Change(s, s.origin)
+	Commit(s, false)
+	s.daily = 0
+	s.rest = 0
+}
+
+fun Forward(s: ^Session) {
+	if s.daily == 1 || s.daily == 2 {
+		Mission(s, s.daily + 1)
+		return
+	}
+	if s.daily == 3 {
+		s.daily = 0
+		Change(s, HOME)
+		return
+	}
+	let id = s.round.lesson.id
+	if id >= 0 && id < course.LEVELS - 1 {
+		s.chapter = (id + 1) / 4
+		Start(s, s.lessons[id + 1])
+	} else {
+		Change(s, s.origin)
+	}
+}
+
+fun Replay(s: ^Session) {
+	if s.page == PAUSE {
+		Commit(s, false)
+	}
+	if s.round.lesson.mode > 0 {
+		Game(s, s.round.lesson.mode)
+	} else {
+		Start(s, s.round.lesson)
+	}
+}
+
+internal fun Page(s: ^Session, page: I64) {
+	if page == MAP {
+		s.chapter = practice.Suggested(s.profile) / 4
+	}
+	if page == CUSTOM {
+		s.pending = false
+		s.packed = course.Parse(s.profile.custom)
+	}
+	if page == SETTINGS {
+		s.previous = s.page
+	}
+	s.daily = 0
+	Change(s, page)
+}
+
+fun Back(s: ^Session) {
+	if s.page == GUIDE {
+		Change(s, s.guideFrom)
+		return
+	}
+	if s.page == PLAY {
+		Pause(s)
+		return
+	}
+	if s.page == PAUSE {
+		Act(s, RESUME)
+		return
+	}
+	if s.page == RESULT {
+		s.daily = 0
+		Change(s, s.origin)
+		return
+	}
+	if s.page == SETTINGS {
+		Change(s, s.previous)
+		return
+	}
+	Page(s, HOME)
+}

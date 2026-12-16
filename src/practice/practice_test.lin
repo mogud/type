@@ -1,0 +1,134 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.model
+import src.course
+
+@Test
+fun TypeEveryLesson(t: ^testing.Test) {
+	let p = EmptyProfile()
+	for l in course.Catalog() {
+		let r = Begin(l)
+		let pos = Suggested(p)
+		t.Equal(l.id, pos)
+		for c in l.cards {
+			for ch in c.chars {
+				Tick(r, 395)
+				t.Equal(r.Next(), ch)
+				t.Assert(Type(r, ch))
+			}
+		}
+		t.Assert(r.Done())
+		t.Assert(!Type(r, "x"))
+		t.Equal(r.right, r.length)
+		t.Equal(r.combo, r.length)
+		t.Equal(r.Accuracy(), 100)
+		t.Equal(StarsFor(r), 3)
+		t.Equal(Record(p, r, 200000 + l.id, true), 17)
+		t.Equal(Record(p, r, 200000 + l.id, true), 0)
+	}
+	t.Equal(Completed(p, 0, 36), 36)
+	t.Equal(p.rounds, 36)
+	t.Equal(p.streak, 36)
+	t.Equal(p.history.Len(), 30)
+	t.Equal(p.stars, 612)
+	t.Equal(p.perfect, 36)
+}
+
+@Test
+fun UndoAndTiming(t: ^testing.Test) {
+	let r = Begin(course.Catalog()[14])
+	Tick(r, 12345)
+	t.Equal(r.elapsed, 0)
+	t.Assert(!Type(r, "z"))
+	t.Equal(r.Next(), "m")
+	t.Equal(r.missed.Len(), 1)
+	t.Assert(!Type(r, "b"))
+	t.Equal(r.missed.Len(), 1)
+	Backspace(r)
+	t.Equal(r.cursor, 0)
+	t.Assert(Type(r, "m"))
+	Tick(r, 620)
+	t.Assert(Type(r, "e"))
+	t.Equal(KeyDelay(r.stats[model.KeyIndex("e")]), 620)
+	Backspace(r)
+	t.Equal(r.Next(), "e")
+	t.Equal(r.backspaces, 2)
+	t.Equal(r.count, 1)
+	t.Equal(r.combo, 0)
+	Tick(r, 380)
+	t.Assert(Type(r, "e"))
+	t.Equal(r.Speed(), 12)
+	t.Equal(r.Accuracy(), 60)
+	t.Equal(r.stats[model.KeyIndex("m")].misses, 2)
+	t.Equal(Weakest(r.stats, 3)[0], model.KeyIndex("m"))
+	t.Equal(Review(r.stats).cards[0].text, "m")
+	t.Equal(Retry(r).cards[0].text, "meteor")
+}
+
+@Test
+fun AllArcadeModes(t: ^testing.Test) {
+	let lessons = course.Catalog()
+	for mode in 1..4 {
+		for difficulty in 0..3 {
+			let r = Begin(Arcade(mode, difficulty, 800, lessons))
+			r.level = difficulty
+			t.Equal(r.lesson.mode, mode)
+			t.Assert(!r.Done())
+			for _ in 0..180 {
+				if r.Done() { break }
+				Tick(r, 289)
+				t.Assert(Type(r, r.Next()))
+			}
+			t.Assert(r.Done())
+			t.Equal(r.clean, r.lesson.cards.Len())
+			t.Equal(r.lost, 0)
+			t.Assert(r.Score() > 0)
+		}
+	}
+}
+
+@Test
+fun FallingLettersCanBeRetried(t: ^testing.Test) {
+	let r = Begin(Arcade(1, 1, 412, course.Catalog()))
+	Tick(r, 30000)
+	t.Equal(r.index, 0)
+	t.Assert(Type(r, r.Next()))
+	let missed = r.Next()
+	Tick(r, 5000)
+	t.Equal(r.lost, 1)
+	t.Equal(r.index, 2)
+	t.Equal(r.combo, 0)
+	t.Equal(Retry(r).cards[0].text, missed)
+	t.Equal(Retry(r).mode, 0)
+}
+
+@Test
+fun RainAcceptsKeycapCaseOnly(t: ^testing.Test) {
+	let levels = course.Catalog()
+	let r = Begin(Arcade(model.RAIN, 1, 322, levels))
+	let key = model.KeyIndex(r.Next())
+	t.Assert(Type(r, model.KeyName(key)))
+	t.Assert(!Type(Begin(levels[0]), "F"))
+}
+
+@Test
+fun OrdersMatchTiles(t: ^testing.Test) {
+	let names: List[String] = ["tea", "pie", "egg", "jam", "milk", "rice", "cake", "pear", "soup", "fish", "apple", "pizza", "bread", "salad", "lemon", "carrot", "juice", "banana", "cheese", "orange", "pancake", "sandwich", "cookie", "chocolate"]
+	let levels = course.Catalog()
+	let seen: List[Bool] = []
+	for _ in 0..24 {
+		seen.Push(false)
+	}
+	for d in 0..3 {
+		let orders = Arcade(model.CAFE, d, 671, levels)
+		for target in orders.cards {
+			t.Equal(names[target.meal], target.text)
+			t.Assert(!seen[target.meal])
+			seen[target.meal] = true
+		}
+	}
+	for b in seen {
+		t.Assert(b)
+	}
+}

@@ -1,0 +1,165 @@
+//! 单一窗口的所有状态。视图只注册命中区域，不接触文件系统或系统输入法。
+import src.model
+import src.practice
+import src.course
+import src.store
+import src.platform
+
+internal const HOME: I64 = 0
+internal const PLAY: I64 = 1
+internal const MAP: I64 = 2
+internal const GAMES: I64 = 3
+internal const REPORT: I64 = 4
+internal const DOCK: I64 = 5
+internal const CUSTOM: I64 = 6
+internal const RESULT: I64 = 7
+internal const SETTINGS: I64 = 8
+internal const PAUSE: I64 = 9
+internal const GUIDE: I64 = 10
+
+internal struct Target {
+	internal area: model.Box
+	internal action: I64
+}
+
+internal struct Session {
+	internal lessons: List[model.Lesson]
+	internal round: ^practice.Round
+	internal page: I64 = 0
+	internal options: ^model.Options
+	internal profile: ^practice.Profile
+	internal root: String = ""
+	internal slot: I64 = 0
+	internal today: I64 = 0
+	internal readonly: Bool = false
+	internal blocked: Bool = false
+	internal origin: I64 = 0
+	internal previous: I64 = 0
+	internal guideFrom: I64 = 0
+	internal chapter: I64 = 0
+	internal focus: I64 = -1
+	internal gain: I64 = 0
+	internal daily: I64 = 0
+	internal sequence: I64 = 0
+	internal cue: I64 = 0
+	internal speech: String = ""
+	internal stopVoice: Bool = false
+	internal toast: String = ""
+	internal life: I64 = 0
+	internal elapsed: I64 = 0
+	internal age: I64 = 0
+	internal rest: I64 = 0
+	internal request: I64 = 0
+	internal packed: course.Import
+	internal pending: Bool = false
+	internal caps: Bool = false
+	internal composing: Bool = false
+	internal time: F64 = 0.0
+	internal hot: I64 = 0
+	internal down: I64 = 0
+	internal targets: List[Target]
+}
+
+internal fun New() -> ^Session {
+	let lessons = course.Catalog()
+	let targets: List[Target] = []
+	let p = practice.EmptyProfile()
+	box Session{
+		lessons: lessons
+		round: practice.Begin(lessons[0])
+		options: p.options
+		profile: p
+		targets: targets
+		packed: course.Parse("")
+		today: platform.Today()
+	}
+}
+
+internal fun Hit(s: ^Session, x: F64, y: F64) -> I64 {
+	var i = s.targets.Len()
+	for i > 0 {
+		i -= 1
+		let item = s.targets[i]
+		if item.area.Contains(x, y) { return item.action }
+	}
+	0
+}
+
+internal fun Link(s: ^Session, area: model.Box, action: I64) {
+	s.targets.Push(Target{ area: area; action: action })
+}
+
+internal fun Notice(s: ^Session, message: String) {
+	s.toast = message
+	s.life = 3100
+}
+
+internal fun Persist(s: ^Session) {
+	if s.root == "" || s.readonly { return }
+	if !store.Save(s.root, s.slot, s.profile) {
+		Notice(s, "无法保存进度，请检查文件夹权限")
+		s.blocked = true
+	} else {
+		s.blocked = false
+	}
+}
+
+internal fun Select(s: ^Session, slot: I64) {
+	if s.root == "" || slot < 0 || slot > 2 { return }
+	if let .Some(p) = store.Load(s.root, slot) {
+		s.profile = p
+		s.slot = slot
+		s.options = p.options
+		s.readonly = false
+		s.blocked = false
+		s.packed = course.Parse(p.custom)
+		s.pending = false
+		s.chapter = practice.Suggested(p) / 4
+		s.daily = 0
+		s.sequence = 0
+		s.rest = 0
+		if !store.Select(s.root, slot) {
+			Notice(s, "无法记住当前档案，下次请手动选择")
+		}
+	} else {
+		Notice(s, "档案校验失败，已保留原文件，请换一个档案")
+	}
+}
+
+internal fun Open(s: ^Session, root: String) {
+	s.root = root
+	if root == "" {
+		Notice(s, "本次进度仅在窗口内保留")
+		s.readonly = true
+		return
+	}
+	s.readonly = true
+	let slot = store.Active(root)
+	s.slot = slot
+	Select(s, slot)
+}
+
+internal fun Change(s: ^Session, page: I64) {
+	s.page = page
+	s.down = 0
+	s.hot = 0
+	s.age = 0
+	s.targets.Clear()
+	s.focus = -1
+	s.speech = ""
+	s.stopVoice = true
+	s.composing = false
+	s.life = 0
+}
+
+internal fun Import(s: ^Session, raw: String) {
+	let parsed = course.Parse(raw)
+	if parsed.error != "" {
+		Notice(s, parsed.error)
+		return
+	}
+	Change(s, CUSTOM)
+	s.packed = parsed
+	s.pending = true
+	Notice(s, "已预览。开始练习后才会保存到当前档案")
+}

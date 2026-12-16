@@ -1,0 +1,114 @@
+//! 确定性演示。按固定时间轴向真实判定器输入，逐帧输出 PNG 和单声道 PCM。
+//! 所有演示数据只在内存，避免访问玩家存档、剪贴板或语音设备。
+import src.platform
+import src.client
+import src.view
+import src.graphics as gfx
+import src.assets
+import src.model
+
+fun Sequence(scene: I64) -> ^client.Session {
+	if scene == 0 { return Demo("home") }
+	if scene == 1 { return Demo("guide") }
+	if scene == 2 { return Demo("map") }
+	if scene == 3 { return Flight(0) }
+	if scene == 4 { return Demo("games") }
+	if scene == 5 || scene == 6 || scene == 7 {
+		let s = client.New()
+		s.profile.stars = 154
+		s.today = 9327
+		client.Act(s, client.MINI + scene - 4)
+		return s
+	}
+	if scene == 8 { return Demo("hanzi") }
+	if scene == 9 { return Demo("report") }
+	let s = Demo("result")
+	s.age = 0
+	s.cue = client.SUCCESS
+	s
+}
+
+fun Cue(s: ^client.Session, scene: I64, f: I64) {
+	if scene == 0 && f == 39 {
+		s.hot = client.HELP
+	}
+	if scene == 1 && f % 17 == 0 {
+		let order: List[String] = ["f", "j", "n", "m", " "]
+		client.Input(s, order[f / 17])
+		s.cue = client.HIT
+	}
+	if scene == 2 && f == 18 {
+		s.hot = client.LEVEL + 14
+	}
+	if scene == 3 {
+		if f == 12 || f == 25 || f == 39 || f == 78 || f == 95 || f == 109 || f == 126 {
+			client.Input(s, s.round.Next())
+		}
+	}
+	if scene == 4 && f == 19 {
+		s.hot = client.MINI + 1
+	}
+	if scene == 5 && f % 16 == 10 {
+		client.Input(s, s.round.Next())
+	}
+	if scene == 6 && f % 10 == 7 {
+		client.Input(s, s.round.Next())
+	}
+	if scene == 7 && f % 13 == 8 {
+		client.Input(s, s.round.Next())
+	}
+	if scene == 8 && f % 19 == 15 {
+		client.Input(s, s.round.Next())
+	}
+	if scene == 9 && f == 22 {
+		s.focus = model.KeyIndex("l")
+	}
+}
+
+fun Frames(dev: gfx.Device, dir: String) -> I64 {
+	let img = gfx.Bitmap(dev, 1600, 900)
+	defer img.Dispose()
+	let c = img.canvas
+	let a = assets.Load(c)
+	defer a.Dispose()
+	if !a.Ready() { return 3 }
+	let lengths: List[I64] = [57, 75, 52, 139, 46, 68, 73, 82, 64, 60, 74]
+	let audio = StringBuilder.New()
+	var frame = 0
+	var cue = 0
+	var sample = 0
+	for i in 0..lengths.Len() {
+		let s = Sequence(i)
+		Println("scene " + I64ToString(i))
+		for j in 0..lengths[i] {
+			client.Advance(s, (frame + 1) * 1000 / 30 - frame * 1000 / 30)
+			Cue(s, i, j)
+			c.Begin()
+			view.Draw(c, a, s)
+			let left = lengths[i] - j
+			if left <= 4 {
+				c.Tint(model.Rect(0.0, 0.0, 1600.0, 900.0), 0.0, 0x0b1130, 1.0 - left as F64 / 5.0)
+			}
+			if c.End() < 0 || !img.Save(dir + "/" + I64ToString(frame) + ".png") {
+				return 4
+			}
+			if s.cue > 0 {
+				cue = s.cue
+				sample = 0
+				s.cue = 0
+			}
+			let duration = client.ClipLength(cue)
+			for _ in 0..735 {
+				let t = sample as F64 / 22050.0
+				let pcm = if cue == 0 || t > duration { 0 } else { (client.Tone(cue, t, duration) * 7400.0) as I64 }
+				audio.AppendByte((pcm & 255) as U8)
+				audio.AppendByte((pcm >> 8 & 255) as U8)
+				sample += 1
+			}
+			frame += 1
+		}
+	}
+	if !platform.Save(dir + "/sound.pcm", audio.Build()) { return 5 }
+	Println(I64ToString(frame) + " frames at 30 fps")
+	0
+}

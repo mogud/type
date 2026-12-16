@@ -1,0 +1,508 @@
+0	0	找到定位键	把两根食指轻放在 F 和 J 的小凸起上。
+f	左手食指摸到 F 的凸起
+j	右手食指摸到 J 的凸起
+f
+j
+ff	左手食指连续按两次
+jj	右手食指连续按两次
+fj	两只食指轮流击键
+jf
+fjfj
+jfjf
+ffjj
+jjff
+
+1	0	左手就位	左手从小指到食指，依次放在 A S D F。
+a	小指放在 A
+s	无名指放在 S
+d	中指放在 D
+f	食指回到 F
+as
+df
+fd
+sa
+asdf
+fdsa
+afsd
+dsfa
+
+2	0	右手就位	右手从食指到小指，依次放在 J K L 和分号。
+j	食指回到 J
+k	中指放在 K
+l	无名指放在 L
+;	小指轻点分号
+jk
+l;
+;l
+kj
+jkl;
+;lkj
+jlk;
+;kjl
+
+3	0	拇指与空格	两个单词之间，用拇指轻点空格。
+f j
+j f
+a l
+d k
+s j
+as df
+jk l;
+jk as
+df jk
+asdf jkl;
+
+4	0	月面漫步	轻轻击键，每次都让手指回到原位。
+fj
+dk
+sl
+a;
+fa
+sj
+dl
+k;
+fjdk
+sla;
+fdsa
+jkl;
+jask
+fld;
+
+5	0	食指远征	左手食指向右够 G，右手食指向左够 H。
+fgf
+jhj
+gh
+hg
+fg hj
+gf jh
+ghgh
+gash
+half
+flag
+glass
+flash
+
+6	0	左右交接	换手时放松手腕，保持均匀的节奏。
+aj
+sk
+dh
+fl
+ga
+hs
+jd
+kl
+fall
+sad
+ask
+all
+lash
+flash
+salad
+flask
+
+7	0	月球密码	试着少看键盘，完成这一组基准行单词。
+had
+ask
+dad
+has
+all
+ash
+add
+hall
+flag
+fall
+glass
+shall
+flask
+a sad lad
+a glass
+
+8	0	树梢左侧	左手上移一行，按完再回到 A S D F。
+aqa
+sws
+ded
+frf
+ftf
+qwer
+wert
+tree
+wet
+red
+read
+water
+free
+great
+
+9	0	树梢右侧	右手食指管 Y 和 U，其他手指依次负责 I O P。
+jyj
+juj
+kik
+lol
+;p;
+yuio
+uiop
+you
+toy
+high
+hero
+quiet
+happy
+yellow
+
+10	0	林间小径	左手下移到 Z X C V B，右手食指按 N 和 M。
+aza
+sxs
+dcd
+fvf
+fbf
+jnj
+jmj
+zxcv
+bnm
+box
+zoo
+move
+mix
+cab
+van
+jump
+
+11	0	全键出发	从 A 到 Z，每个字母都要用正确的手指。
+quiz
+fox
+jump
+wavy
+black
+dozen
+bright
+sun
+lazy
+the quick
+brown fox
+jumps over
+the lazy dog
+
+12	1	沙丘校园	边打字边记单词，点小喇叭听读音。
+pen	钢笔
+book	书
+desk	课桌
+bag	书包
+class	班级
+school	学校
+teacher	老师
+pencil	铅笔
+paper	纸
+music	音乐
+math	数学
+science	科学
+friend	朋友
+play	玩耍
+learn	学习
+read	阅读
+
+13	1	动物足迹	看释义，跟着读一遍，再把单词拼出来。
+cat	猫
+dog	狗
+bird	鸟
+rabbit	兔子
+tiger	老虎
+panda	熊猫
+fish	鱼
+mouse	老鼠
+horse	马
+lion	狮子
+zebra	斑马
+whale	鲸
+dolphin	海豚
+elephant	大象
+penguin	企鹅
+butterfly	蝴蝶
+
+14	1	星环之旅	读一读太空单词，再跟着飞船拼出来。
+meteor	流星
+orbit	轨道
+moon	月亮
+rocket	火箭
+space	太空
+sun	太阳
+starlight	星光
+planet	行星
+earth	地球
+comet	彗星
+star	星星
+sky	天空
+galaxy	星系
+cloud	云朵
+light	光
+night	夜晚
+fly	飞翔
+land	着陆
+explore	探索
+dream	梦想
+
+15	1	探索日常	注意长单词的拼写，准确比抢跑更重要。
+family	家庭
+breakfast	早餐
+window	窗户
+garden	花园
+morning	早晨
+sunshine	阳光
+library	图书馆
+picture	图片
+basketball	篮球
+bicycle	自行车
+question	问题
+answer	回答
+together	一起
+practice	练习
+adventure	冒险
+tomorrow	明天
+
+16	0	冰晶数字	轻轻向上伸手，按完数字回到基准行。
+12
+34
+56
+78
+90
+123
+456
+789
+100
+2026
+314
+505
+2468
+13579
+1024
+1234567890
+
+17	0	大写的秘密	一只手按住 Shift，另一只手击字母键。
+F
+J
+Aa
+Bb
+Cc
+Hi
+Sun
+Dog
+Moon
+July
+Mars
+China
+Lin
+Hello
+Monday
+Friday
+
+18	0	标点雷达	先看提示，尝试打出英文半角标点。
+a,b
+a.b
+yes!
+why?
+12:30
+40%
+2+3=5
+3-1=2
+A/B
+ice_cream
+#1
+$5
+(hi)
+"OK"
+[a]
+{b}
+It's me!
+
+19	4	冰原电报	用 Shift 打出首字母和符号，留意空格。
+Hi, Sam!
+It is 9:00.
+Are you OK?
+I am 11.
+Go, go, go!
+See you on May 1.
+We won 3-2.
+Wow! It's snowing!
+
+20	2	声母气泡	用英文字母练拼音，先辨认声母和韵母。
+ba	八 · bā
+pa	爬 · pá
+ma	马 · mǎ
+fa	发 · fā
+da	大 · dà
+ta	他 · tā
+ni	你 · nǐ
+li	里 · lǐ
+gu	鼓 · gǔ
+ke	课 · kè
+hu	湖 · hú
+ji	鸡 · jī
+qi	七 · qī
+xi	西 · xī
+zhi	知 · zhī
+chi	吃 · chī
+shi	诗 · shī
+ri	日 · rì
+zi	子 · zǐ
+ci	词 · cí
+si	四 · sì
+
+21	2	拼音潜水艇	连续输入不带声调的拼音，ü 用 v 代替。
+lv	绿 · lǜ
+nv	女 · nǚ
+yun	云 · yún
+haiyang	海洋 · hǎi yáng
+xingxing	星星 · xīng xing
+yueliang	月亮 · yuè liang
+feichuan	飞船 · fēi chuán
+pengyou	朋友 · péng you
+xuexiao	学校 · xué xiào
+dushu	读书 · dú shū
+yinyue	音乐 · yīn yuè
+lvxing	旅行 · lǚ xíng
+kuaile	快乐 · kuài lè
+
+22	3	海底来信	请切换到中文输入法，输入屏幕上的汉字。
+你好	nǐ hǎo
+朋友	péng you
+大海	dà hǎi
+海洋	hǎi yáng
+贝壳	bèi ké
+蓝色	lán sè
+海豚	hǎi tún
+珊瑚	shān hú
+水母	shuǐ mǔ
+世界	shì jiè
+潜水艇	qián shuǐ tǐng
+海底世界	hǎi dǐ shì jiè
+
+23	3	成语珍珠	试着整词输入，选字时留意同音字。
+一心一意	专心做一件事
+五颜六色	色彩丰富
+七上八下	形容心里不安
+四面八方	各个方向
+海阔天空	形容开阔无边
+水滴石穿	坚持就会有收获
+乘风破浪	勇敢前进
+画龙点睛	在关键的地方添上精彩的一笔
+星罗棋布	形容数量很多，分布很广
+熟能生巧	多练习就会越来越熟练
+
+24	4	土星日记	读懂一句再开始，空格也是一次击键。
+I see a star.	我看见一颗星星。
+It is very bright.	它非常明亮。
+My cat likes the moon.	我的猫喜欢月亮。
+We look up at the sky.	我们抬头望向天空。
+What can you see?	你能看到什么？
+I can see a rocket!	我看见一枚火箭！
+
+25	3	诗里的月亮	试试整句输入，使用中文全角标点。
+床前明月光，	李白《静夜思》
+疑是地上霜。	李白《静夜思》
+举头望明月，	李白《静夜思》
+低头思故乡。	李白《静夜思》
+小时不识月，	李白《古朗月行》节选
+呼作白玉盘。	李白《古朗月行》节选
+又疑瑶台镜，	李白《古朗月行》节选
+飞在青云端。	李白《古朗月行》节选
+
+26	4	环形赛道	通读小故事，保持稳定的节奏。
+A little cat finds a map.
+There is a star on it.
+The cat builds a rocket.
+Up it goes, past the moon!
+At last, a small blue star appears.
+It is our home, Earth.
+
+27	3	星际明信片	用中文输入法写完这封短信。
+亲爱的朋友：
+今天，我飞过了土星的光环。
+那些闪亮的小点，原来是冰块！
+我在飞船里种下了一颗种子。
+等它发芽时，我就回到地球。
+到时候，我们一起看星星吧！
+
+28	6	熄灯启航	找一找 F 和 J 的凸起，这一关收起键盘。
+fjdk
+l;s a
+asdf
+jkl;
+ghfj
+sky
+game
+jump
+quick
+night
+flight
+dream
+
+29	6	银河巡航	注意换手节奏，尝试不低头。
+summer
+purple
+bright
+family
+travel
+garden
+friend
+little
+button
+puzzle
+yellow
+planet
+rocket
+nature
+galaxy
+
+30	6	混合电码	盲打数字与符号，熟悉键盘各个角落。
+A1
+B2
+C3
+May 12
+R2-D2
+50%
+10:45
+3+4=7
+abc_123
+Hello, Lin!
+Ready? Go!
+We can do it!
+
+31	6	领航员考核	不看键盘，完成一次完整的英文短文练习。
+We are ready to fly.
+Our ship is small and fast.
+We pass 3 moons and 12 stars.
+A new planet is right ahead!
+Is there water on it?
+Let us find out together.
+
+32	5	机器人问好	照着敲一行 Lin，看看小机器人会说什么。
+Println("Hi")	Hi
+Println("Hello")	Hello
+Println("Lin")	Lin
+Println("Ready?")	Ready?
+Println("Go!")	Go!
+
+33	5	迷你计算机	看清运算符与空格，完成后核对结果。
+Println(2 + 3)	5
+Println(8 - 5)	3
+Println(4 * 6)	24
+Println(12 / 3)	4
+Println(7 % 3)	1
+Println(2 * (3 + 4))	14
+
+34	5	能量储备	用变量保存飞船能量，看看数值怎么变。
+var fuel = 10	fuel = 10
+fuel += 5	fuel = 15
+fuel -= 3	fuel = 12
+Println(fuel)	12
+let stars = 8	stars = 8
+Println(stars + fuel)	20
+
+35	5	发射倒计时	拼出一段完整的 Lin 程序，模拟倒数发射。
+pub fun Main() {	进入 Main
+var n = 3	n = 3
+for n > 0 {	开始倒数
+Println(n)	显示当前数字
+n -= 1	每次减一
+}	3   2   1
+Println("Go!")	Go!
+}	发射成功

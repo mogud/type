@@ -1,0 +1,10 @@
+internal struct Options {
+	internal sound: Bool = true
+	internal motion: Bool = true
+	internal hints: Bool = true
+	internal voice: Bool = false
+	internal keyboard: Bool = true
+	internal skin: I64 = 0
+	internal difficulty: I64 = 1
+	internal goal: I64 = 10
+}
