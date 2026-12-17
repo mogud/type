@@ -6,6 +6,8 @@
 
 ## 第一次使用
 
+[下载 Windows x64 便携包](https://github.com/mogud/type/releases/latest/download/TypeQuest-0.1.1-windows-x64.zip)
+
 在 Windows 10 / 11 x64 下，解压便携包后双击 `TypeQuest.exe`。课程、插画和按键音都随程序提供，无需安装 Lin、登录或联网。英文朗读使用本机 SAPI 声音。中文练习需要可用的中文输入法。
 
 1. 按 **F3** 打开指法小课堂，敲几下 F、J、N，看看手套上哪根手指亮起来。
@@ -53,7 +55,7 @@
 
 ## 从源码运行
 
-使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.10.0 官方发行版](https://github.com/mogud/lin/releases/tag/0.10.0)，安装到项目内的 `.lin/`，不改系统 PATH。
+使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.11.1 官方发行版](https://github.com/mogud/lin/releases/tag/0.11.1)，安装到项目内的 `.lin/`，不改系统 PATH。
 
 ```powershell
 just setup
@@ -85,4 +87,4 @@ just run
 | [store](src/store/) | 版本化存档、边界校验、同目录临时文件替换 |
 | [validation](src/validation/) 和 [tools](tools/) | 可重复的画面回放、Lin 编写的 Windows 资源打包工具 |
 
-Windows 绘制、消息和路径封装沿用并调整了此前 Lin 示例工程中的实现。构建不依赖其他项目目录。使用官方编译器时复现的问题与本项目的处理方式见 [Lin 0.10.0 使用记录](docs/lin-issues.md)。
+Windows 绘制、消息和路径封装沿用并调整了此前 Lin 示例工程中的实现。构建不依赖其他项目目录。
