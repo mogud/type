@@ -55,7 +55,7 @@
 
 ## 从源码运行
 
-使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.11.1 官方发行版](https://github.com/mogud/lin/releases/tag/0.11.1)，安装到项目内的 `.lin/`，不改系统 PATH。
+使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.11.1 官方发行版](https://github.com/linlang-dev/lin/releases/tag/0.11.1)，安装到项目内的 `.lin/`，不改系统 PATH。
 
 ```powershell
 just setup
