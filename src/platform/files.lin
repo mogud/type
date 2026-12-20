@@ -103,7 +103,7 @@ fun Write(path: String, content: String) -> Bool {
 		_ = closeFile(output)
 	}
 	var done: U32 = 0
-	pin (content) {
+	fixed (content) {
 		if writeFile(output, content.AsPtr(), content.Len() as U32, &done, 0) == 0 {
 			return false
 		}

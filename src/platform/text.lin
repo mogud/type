@@ -9,7 +9,7 @@ fun toUtf16(page: U32, flags: U32, src: *U8, length: I32, dst: *U16, capacity: I
 internal fun Wide(str: String, dst: *U16, capacity: I64) -> I32 {
 	var n: I32 = 0
 	if str.Len() > 0 {
-		pin (str) {
+		fixed (str) {
 			n = toUtf16(65001, 0, str.AsPtr(), str.Len() as I32, dst, (capacity - 1) as I32)
 		}
 	}

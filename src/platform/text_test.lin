@@ -16,8 +16,14 @@ fun UnicodePaths(t: ^testing.Test) {
 	let path = t.TempDir() + "/星际 🚀 练习.txt"
 	t.Assert(Save(path, "你好"))
 	t.Assert(fs.Exists(path))
-	t.Equal(fs.ReadText(path), "你好")
-	t.Assert(fs.WriteText(path, "海蓝星"))
+	match fs.ReadText(path) {
+		.Ok(text) => t.Equal(text, "你好")
+		.Err(_) => t.Assert(false)
+	}
+	match fs.WriteText(path, "海蓝星") {
+		.Ok(_) => {}
+		.Err(_) => t.Assert(false)
+	}
 	t.Equal(Read(path, 32), "海蓝星")
 	t.Equal(Read(path, 4), "")
 }

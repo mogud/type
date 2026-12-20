@@ -6,7 +6,7 @@
 
 ## 第一次使用
 
-[下载 Windows x64 便携包](https://github.com/mogud/type/releases/latest/download/TypeQuest-0.1.1-windows-x64.zip)
+[下载 Windows x64 便携包](https://github.com/mogud/type/releases/latest/download/TypeQuest-0.1.2-windows-x64.zip)
 
 在 Windows 10 / 11 x64 下，解压便携包后双击 `TypeQuest.exe`。课程、插画和按键音都随程序提供，无需安装 Lin、登录或联网。英文朗读使用本机 SAPI 声音。中文练习需要可用的中文输入法。
 
@@ -55,7 +55,7 @@
 
 ## 从源码运行
 
-使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.11.1 官方发行版](https://github.com/linlang-dev/lin/releases/tag/0.11.1)，安装到项目内的 `.lin/`，不改系统 PATH。
+使用 Windows x64 和 [just](https://github.com/casey/just)。根目录的 `just setup` 下载并校验 [Lin 0.18.0 官方发行版](https://github.com/linlang-dev/lin/releases/tag/0.18.0)，安装到项目内的 `.lin/`，不改系统 PATH。
 
 ```powershell
 just setup

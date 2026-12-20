@@ -10,7 +10,7 @@ def Canvas {
 	internal fun Decode(self, bytes: String) -> Tile {
 		if !self.Valid() || bytes.Len() == 0 { return EmptyTile() }
 		var stream: I64 = 0
-		pin (bytes) {
+		fixed (bytes) {
 			stream = memoryStream(bytes.AsPtr(), bytes.Len() as U32)
 		}
 		if stream == 0 { return EmptyTile() }
