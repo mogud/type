@@ -24,13 +24,13 @@ internal fun KeyAt(i: I64) -> String {
 }
 
 internal fun Shift(ch: String) -> Bool {
-	ch.Len() == 1 && ch != " " && SHIFTED.IndexOf(ch) >= 0
+	ch.Len() == 1 && ch != " " && SHIFTED.Contains(ch)
 }
 
 internal fun KeyName(i: I64) -> String {
 	let key = KeyAt(i)
 	if key == " " { return "空格" }
-	key.ToUpper()
+	key.ToAsciiUpper()
 }
 
 internal fun Finger(i: I64) -> I64 {

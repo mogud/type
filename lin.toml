@@ -1,4 +1,5 @@
 [package]
 name = "typequest"
-version = "0.1.2"
+version = "0.1.3"
+lin = ">=0.20.0"
 entry = "src"

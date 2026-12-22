@@ -1,7 +1,7 @@
 //! 椭圆和带圆头的笔划。用原生 Ellipse 保留任意 DPI 下的平滑边缘。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 
 def Canvas {
 	internal fun Oval(self, x: F64, y: F64, rx: F64, ry: F64, color: I64, alpha: F64) {

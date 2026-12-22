@@ -188,7 +188,7 @@ pub fun Main() -> I64 {
 	}
 	var version = ""
 	for line in manifest.Split("\n") {
-		if line.IndexOf("version") == 0 {
+		if line.StartsWith("version") {
 			version = line.Split("\"")[1]
 		}
 	}

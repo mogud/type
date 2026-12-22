@@ -17,12 +17,12 @@ fun Invalid(message: String) -> Import {
 	Import{
 		error: message
 		lesson: model.Lesson{
-		id: CUSTOM
-		kind: model.TEXT
-		title: ""
-		guide: ""
-		cards: cards
-	}
+			id: CUSTOM
+			kind: model.TEXT
+			title: ""
+			guide: ""
+			cards: cards
+		}
 	}
 }
 
@@ -84,5 +84,5 @@ internal fun Parse(raw: String) -> Import {
 		kind: if han { model.HANZI } else { model.TEXT }
 		cards: cards
 	}
-	Import{ lesson: lesson; raw: String.Join(clean, "\n") }
+	Import{ lesson: lesson; raw: String.Join(clean.AsSlice(), "\n") }
 }

@@ -3,7 +3,7 @@
 
 import src.platform
 import src.client
-import std.ffi
+import core.ffi
 
 @Extern("CoCreateInstance", lib: "ole32")
 fun createSpeech(cls: *U32, outer: I64, ctx: U32, iid: *U32, voice: *I64) -> I32

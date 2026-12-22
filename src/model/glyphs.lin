@@ -41,5 +41,5 @@ internal fun Number(value: I64) -> String {
 internal fun Clock(ms: I64) -> String {
 	let seconds = ms / 1000
 	let tail = seconds % 60
-	Number(seconds / 60) + if tail < 10 { ":0" } else { ":" } + Number(tail)
+	Number(seconds / 60) + (if tail < 10 { ":0" } else { ":" }) + Number(tail)
 }

@@ -1,7 +1,7 @@
 //! 画布管理渲染目标和复用的单色画刷。每帧由 Begin 与 End 包围。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 import src.platform
 import src.model
 

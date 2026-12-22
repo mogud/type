@@ -2,7 +2,7 @@
 @file:Unsafe
 
 import core.math
-import std.ffi
+import core.ffi
 import src.platform
 import std.time
 import src.client
@@ -89,7 +89,7 @@ internal fun Run(dev: gfx.Device, s: ^client.Session, smoke: Bool, soak: I64) ->
 	_ = platform.Wide("星际打字员   ·   TypeQuest", title.AsPtr(), 128)
 	let handler = ffi.CFunc.Of(WindowProc)
 	let wc = WindowClass{
-		proc: handler as I64
+		proc: handler.Addr() as I64
 		icon: loadIcon(instance, 1)
 		instance: instance
 		cursor: loadCursor(0, 32512)

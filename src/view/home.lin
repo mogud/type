@@ -71,7 +71,7 @@ def Scene {
 			if i > 0 {
 				self.c.Line(x - 5.0, 717.0, x - 5.0, 789.0, 0x8eafff, 0.28, 1.4)
 			}
-			self.Sprite(assets.ICON + i, x + 60.0, 754.0 - if hot { 6.0 } else { 0.0 }, 85.0, 85.0)
+			self.Sprite(assets.ICON + i, x + 60.0, 754.0 - (if hot { 6.0 } else { 0.0 }), 85.0, 85.0)
 			self.Left(names[i], x + 110.0, 734.0, 26, if hot { MINT } else { WHITE }, 700)
 			self.Left(hints[i], x + 110.0, 773.0, 19, MUTED, 500)
 		}

@@ -12,7 +12,7 @@ def Scene {
 		self.Left(description, x, y + 20.0, 18, MUTED, 500)
 		let shape = Center(x + 548.0, y, 73.0, 38.0)
 		self.c.Fill(shape, 19.0, if on { MINT } else { 0x3b4e83 })
-		self.c.Dot(x + 548.0 + if on { 17.0 } else { -17.0 }, y, 14.0, if on { INK } else { WHITE }, 1.0)
+		self.c.Dot(x + 548.0 + (if on { 17.0 } else { -17.0 }), y, 14.0, if on { INK } else { WHITE }, 1.0)
 	}
 
 	fun Settings(self) {

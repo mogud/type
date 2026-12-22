@@ -4,7 +4,7 @@
 import src.client
 import src.platform
 import src.course
-import std.ffi
+import std.alloc
 
 @Extern("GetOpenFileNameW", lib: "comdlg32")
 fun pickFile(info: *I64) -> I32
@@ -67,10 +67,11 @@ fun FileDialog(hwnd: I64) -> String {
 		}
 	}
 	_ = platform.Wide("选择练习材料", title.AsPtr(), 128)
-	let memory = ffi.AllocBytes(65536)
-	if memory as I64 == 0 { return "" }
-	defer ffi.Free(memory)
-	let path = memory as *U16
+	let path = match alloc.TryAlloc[U16](32768) {
+		.Some(p) => p
+		.None => return ""
+	}
+	defer alloc.Free(path)
 	path[0] = 0
 	info[0] = 152
 	info[1] = hwnd

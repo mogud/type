@@ -1,7 +1,7 @@
 //! 启动时合成一组短音。缓存保留到异步播放完全停止，不占用外部音频文件。
 @file:Unsafe
 
-import std.ffi
+import std.alloc
 import src.client
 
 @Extern("PlaySoundW", lib: "winmm")
@@ -18,8 +18,10 @@ struct Sounds {
 fun MakeClip(id: I64) -> I64 {
 	let length = client.ClipLength(id)
 	let count = (length * RATE as F64) as I64
-	let storage = ffi.AllocBytes(44 + count * 2)
-	if storage as I64 == 0 { return 0 }
+	let storage = match alloc.TryAlloc[U8](44 + count * 2) {
+		.Some(p) => p
+		.None => return 0
+	}
 	// RIFF/WAVE，PCM 单声道，16 位小端。
 	let words = storage as *U32
 	words[0] = 0x46464952
@@ -54,7 +56,7 @@ fun DisposeSounds(sounds: ^Sounds) {
 	_ = playSound(0, 0, 0)
 	for address in sounds.clips {
 		if address != 0 {
-			ffi.Free(address as *ffi.CVoid)
+			alloc.Free(address as *U8)
 		}
 	}
 }

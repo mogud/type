@@ -1,7 +1,7 @@
 //! PNG 嵌入在只读数据段，使用 WIC 从内存解码成 Direct2D 所需的预乘 BGRA。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 
 @Extern("SHCreateMemStream", lib: "shlwapi")
 fun memoryStream(data: *U8, length: U32) -> I64

@@ -21,7 +21,7 @@ fun Join(values: List[I64]) -> String {
 	for value in values {
 		fields.Push(model.Number(value))
 	}
-	String.Join(fields, ",")
+	String.Join(fields.AsSlice(), ",")
 }
 
 fun Check(text: String) -> I64 {
@@ -47,7 +47,7 @@ internal fun Encode(p: ^practice.Profile) -> String {
 		lines.Push(Join([d.date, d.ms, d.right, d.wrong, d.rounds, d.backspaces, d.best]))
 	}
 	lines.Push(p.custom)
-	let data = String.Join(lines, "\n")
+	let data = String.Join(lines.AsSlice(), "\n")
 	MAGIC + " " + model.Number(Check(data)) + "\n" + data
 }
 
@@ -67,8 +67,10 @@ fun Values(line: String, n: I64, bound: I64) -> List[I64] {
 
 internal fun Decode(text: String) -> ?^practice.Profile {
 	if text.Len() == 0 || text.Len() > LIMIT || !text.IsValidUtf8() { return .None }
-	let end = text.IndexOf("\n")
-	if end < 0 { return .None }
+	let end = match text.IndexOf("\n") {
+		.Some(v) => v
+		.None => return .None
+	}
 	let data = text.Slice(end + 1, text.Len())
 	if text.Slice(0, end) != MAGIC + " " + model.Number(Check(data)) {
 		return .None
@@ -138,7 +140,7 @@ internal fun Decode(text: String) -> ?^practice.Profile {
 	for i in offset + 1 + count[0]..lines.Len() {
 		extra.Push(lines[i])
 	}
-	p.custom = String.Join(extra, "\n")
+	p.custom = String.Join(extra.AsSlice(), "\n")
 	if p.custom.Len() > 0 && course.Parse(p.custom).error != "" { return .None }
 	.Some(p)
 }

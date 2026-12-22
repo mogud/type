@@ -1,7 +1,8 @@
 //! 在 Win32 窗口、输入法和文件接口处转换 UTF-16 与 Lin String。
 @file:Unsafe
 
-import std.ffi
+import std.alloc
+import std.ffi as sffi
 
 @Extern("MultiByteToWideChar", lib: "kernel32")
 fun toUtf16(page: U32, flags: U32, src: *U8, length: I32, dst: *U16, capacity: I32) -> I32
@@ -23,10 +24,11 @@ fun toUtf8(page: U32, flags: U32, src: *U16, length: I32, dst: *U8, capacity: I3
 internal fun Utf8(src: *U16) -> String {
 	let size = toUtf8(65001, 0, src, -1, 0 as *U8, 0, 0, 0)
 	if size <= 1 { return "" }
-	let memory = ffi.AllocBytes(size as I64)
-	if memory as I64 == 0 { return "" }
-	defer ffi.Free(memory)
-	let out = memory as *U8
+	let out = match alloc.TryAlloc[U8](size as I64) {
+		.Some(p) => p
+		.None => return ""
+	}
+	defer alloc.Free(out)
 	if toUtf8(65001, 0, src, -1, out, size, 0, 0) != size { return "" }
-	ffi.StringFromBytes(out, size as I64 - 1)
+	sffi.StringFromBytes(out, size as I64 - 1)
 }

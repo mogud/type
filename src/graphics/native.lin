@@ -1,7 +1,7 @@
 //! Windows x64 的 Direct2D、DirectWrite 和 COM 接口。方法槽与原生布局仅在本模块内使用。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 import src.model
 
 @Extern("D2D1CreateFactory", lib: "d2d1")

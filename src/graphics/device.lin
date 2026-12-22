@@ -1,7 +1,7 @@
 //! 单线程设备持有两个工厂及字体缓存。OpenDevice 与 Dispose 在同一线程配对。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 import src.platform
 
 internal struct Device {

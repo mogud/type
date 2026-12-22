@@ -1,7 +1,7 @@
 //! 使用 WIC 将离屏 Direct2D 画布编码成 PNG。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 import src.platform
 
 @Extern("CoCreateInstance", lib: "ole32")

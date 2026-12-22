@@ -48,7 +48,7 @@ def Scene {
 			}
 			self.Globe(i, x, y + f, d)
 			let text = course.World(i)
-			let labelY = y + if on { 98.0 } else { 83.0 }
+			let labelY = y + (if on { 98.0 } else { 83.0 })
 			if on {
 				c.Tint(Center(x, labelY, 134.0, 40.0), 20.0, 0x143456, 0.91)
 			}

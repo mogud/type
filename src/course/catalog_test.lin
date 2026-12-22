@@ -43,11 +43,7 @@ fun ImportChecks(t: ^testing.Test) {
 	t.Equal(parsed.lesson.cards[1].text, "飞行员")
 	t.Assert(parsed.lesson.cards[1].ime)
 	t.Assert(!parsed.lesson.cards[2].ime)
-	t.Equal(parsed.raw, """
-		abc	英文
-		飞行员
-		hello, world!
-		""")
+	t.Equal(parsed.raw, "abc\t英文\n飞行员\nhello, world!")
 	t.Assert(Parse("").error != "")
 	t.Assert(Parse("word\t词\tmore").error != "")
 	t.Assert(Parse("南".Repeat(81)).error != "")

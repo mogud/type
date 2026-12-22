@@ -1,7 +1,8 @@
 //! Windows 宽字符路径。限制外部文本读取量，使用同目录临时文件原子替换存档。
 @file:Unsafe
 
-import std.ffi
+import std.alloc
+import std.ffi as sffi
 
 @Extern("CreateFileW", lib: "kernel32")
 fun createFile(path: *U16, access: U32, share: U32, security: I64, mode: U32, flags: U32, template: I64) -> I64
@@ -69,10 +70,11 @@ internal fun Exists(path: String) -> Bool {
 }
 
 fun Open(path: String, access: U32, mode: U32) -> I64 {
-	let memory = ffi.AllocBytes(65536)
-	if memory as I64 == 0 { return -1 }
-	defer ffi.Free(memory)
-	let wide = memory as *U16
+	let wide = match alloc.TryAlloc[U16](32768) {
+		.Some(p) => p
+		.None => return -1
+	}
+	defer alloc.Free(wide)
 	if Wide(path, wide, 32768) <= 0 { return -1 }
 	createFile(wide, access, 1, 0, mode, 0x80, 0)
 }
@@ -85,15 +87,16 @@ internal fun Read(path: String, limit: I64) -> String {
 	}
 	var size: I64 = 0
 	if lengthOf(h, &size) == 0 || size < 1 || size > limit { return "" }
-	let block = ffi.AllocBytes(size)
-	if block as I64 == 0 { return "" }
-	defer ffi.Free(block)
-	let bytes = block as *U8
+	let bytes = match alloc.TryAlloc[U8](size) {
+		.Some(p) => p
+		.None => return ""
+	}
+	defer alloc.Free(bytes)
 	var count: U32 = 0
 	if readFile(h, bytes, size as U32, &count, 0) == 0 || count as I64 != size {
 		return ""
 	}
-	ffi.StringFromBytes(bytes, size)
+	sffi.StringFromBytes(bytes, size)
 }
 
 fun Write(path: String, content: String) -> Bool {

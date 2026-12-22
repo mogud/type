@@ -59,7 +59,7 @@ def Round {
 		if self.lesson.mode == model.RAIN {
 			return (self.index - self.lost) * 10 + self.best * 2
 		}
-		self.Speed() + self.Accuracy() + if self.Rival() <= 1.0 { 50 } else { 0 }
+		self.Speed() + self.Accuracy() + (if self.Rival() <= 1.0 { 50 } else { 0 })
 	}
 }
 

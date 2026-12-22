@@ -82,7 +82,7 @@ def Scene {
 		for i in 0..text.Len() {
 			let ch = text.Slice(i, i + 1)
 			let key = model.KeyIndex(ch)
-			let label = if key == goal && model.Shift(r.Next()) && visible { r.Next() } else { ch.ToUpper() }
+			let label = if key == goal && model.Shift(r.Next()) && visible { r.Next() } else { ch.ToAsciiUpper() }
 			let shape = Box(x + i as F64 * step, y, step - 10.0, h)
 			let active = visible && key == goal
 			let down = r.lastKey == key && r.feedback > 80 && self.s.options.motion
@@ -138,7 +138,7 @@ def Scene {
 			let tip = if !show {
 				"显示指法提示"
 			} else if shift {
-				if left { "左 Shift  +  " } else { "右 Shift  +  " } + model.FingerName(key) + "   " + model.KeyName(key)
+				(if left { "左 Shift  +  " } else { "右 Shift  +  " }) + model.FingerName(key) + "   " + model.KeyName(key)
 			} else {
 				model.FingerName(key) + "   " + model.KeyName(key)
 			}

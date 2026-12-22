@@ -1,7 +1,7 @@
 //! 实色、线性渐变和径向渐变。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 import src.model
 
 internal struct Brush {

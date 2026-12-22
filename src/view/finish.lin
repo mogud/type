@@ -28,7 +28,7 @@ def Scene {
 			return "接住 " + N(r.index - r.lost) + " 颗流星，漏掉 " + N(r.lost) + " 颗    ·    " + N(r.Score()) + " 分"
 		}
 		if mode == model.RACE {
-			return if r.Rival() <= 1.0 { "你先冲过了终点！" } else { "跑完全程，下次再比一比！" } + "    " + N(r.Score()) + " 分"
+			return (if r.Rival() <= 1.0 { "你先冲过了终点！" } else { "跑完全程，下次再比一比！" }) + "    " + N(r.Score()) + " 分"
 		}
 		if mode == model.CAFE {
 			return "完成 " + N(r.index) + " 份订单，收获 " + N(r.clean) + " 颗爱心    ·    " + N(r.Score()) + " 分"

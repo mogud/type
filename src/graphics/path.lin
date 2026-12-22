@@ -1,7 +1,7 @@
 //! 路径在 Finish 时填充或描边，并释放几何对象。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 
 def Canvas {
 	internal fun Path(self, x: F64, y: F64) -> Path {
