@@ -1,7 +1,7 @@
 //! 在 Win32 窗口、输入法和文件接口处转换 UTF-16 与 Lin String。
 @file:Unsafe
 
-import std.alloc
+import core.alloc
 import std.ffi as sffi
 
 @Extern("MultiByteToWideChar", lib: "kernel32")

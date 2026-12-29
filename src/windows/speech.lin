@@ -24,7 +24,7 @@ fun PreferEnglish(voice: I64) -> Bool {
 	defer SpeechRelease(category)
 	let table = *(category as *I64)
 	let setId = (table as *I64)[15] as ffi.CFunc[(I64, *U16, I32) -> I32]
-	var name: Array[U16, 128] = Array.Zero()
+	let name: Array[U16, 128] = Array.Zero()
 	_ = platform.Wide("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Speech\\Voices", name.AsPtr(), 128)
 	if setId.Call(category, name.AsPtr(), 0) < 0 { return false }
 	let enumerate = (table as *I64)[18] as ffi.CFunc[(I64, *U16, I64, *I64) -> I32]
@@ -63,7 +63,7 @@ fun Voice() -> I64 {
 
 fun Speak(voice: I64, text: String) -> Bool {
 	if voice == 0 { return false }
-	var words: Array[U16, 512] = Array.Zero()
+	let words: Array[U16, 512] = Array.Zero()
 	if text != "" && platform.Wide(text, words.AsPtr(), 512) == 0 { return false }
 	let table = *(voice as *I64)
 	let say = (table as *I64)[20] as ffi.CFunc[(I64, *U16, U32, I64) -> I32]

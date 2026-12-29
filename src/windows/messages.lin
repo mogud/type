@@ -10,7 +10,7 @@ fun Pointer(hwnd: I64, host: ^Host, msg: U32, lp: I64) {
 	let s = host.s
 	if msg == WM_MOUSEMOVE {
 		if !host.tracking && !host.smoke {
-			var data: Array[I64, 3] = [0x200000018, hwnd, 0]
+			let data: Array[I64, 3] = [0x200000018, hwnd, 0]
 			host.tracking = trackMouse(data.AsPtr()) != 0
 		}
 		client.Move(s, x, y)
@@ -96,7 +96,7 @@ fun WindowProc(hwnd: I64, msg: U32, wp: I64, lp: I64) -> I64 {
 			return 0
 		}
 		if msg == WM_PAINT {
-			var info: Array[I64, 10] = Array.Zero()
+			let info: Array[I64, 10] = Array.Zero()
 			_ = beginPaint(hwnd, info.AsPtr())
 			_ = Paint(hwnd, host)
 			_ = endPaint(hwnd, info.AsPtr())

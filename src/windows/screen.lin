@@ -24,7 +24,7 @@ fun Fullscreen(hwnd: I64, h: ^Host) {
 		_ = positionWindow(hwnd, 0, r[0], r[1], r[2] - r[0], r[3] - r[1], 0x34)
 	} else {
 		var m: Array[I32, 10] = Array.Zero()
-		var rect: Array[I32, 4] = Array.Zero()
+		let rect: Array[I32, 4] = Array.Zero()
 		m[0] = 40
 		if monitorInfo(monitorOf(hwnd, 2), m.AsPtr()) == 0 || windowRect(hwnd, rect.AsPtr()) == 0 {
 			return

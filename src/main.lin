@@ -14,7 +14,7 @@ pub fun Main() -> I64 {
 	let mode = if args.Len() > 1 { args[1] } else { "" }
 	if mode == "--smoke" { return windows.Run(dev, client.New(), true, 0) }
 	if mode == "--soak" && args.Len() == 3 {
-		if let .Some(n) = I64.Parse(args[2]) {
+		if let .Some(n) = I64.Parse(args[2].Trim()) {
 			if n > 0 && n <= 108000 { return windows.Run(dev, client.New(), true, n) }
 		}
 	}

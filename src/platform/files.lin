@@ -1,7 +1,7 @@
 //! Windows 宽字符路径。限制外部文本读取量，使用同目录临时文件原子替换存档。
 @file:Unsafe
 
-import std.alloc
+import core.alloc
 import std.ffi as sffi
 
 @Extern("CreateFileW", lib: "kernel32")
@@ -38,7 +38,7 @@ fun localTime(time: *U16)
 fun fileTime(time: *U16, out: *I64) -> I32
 
 internal fun Today() -> I64 {
-	var now: Array[U16, 8] = Array.Zero()
+	let now: Array[U16, 8] = Array.Zero()
 	localTime(now.AsPtr())
 	var t: I64 = 0
 	if fileTime(now.AsPtr(), &t) == 0 { return 0 }
@@ -46,7 +46,7 @@ internal fun Today() -> I64 {
 }
 
 internal fun MakeDir(path: String) -> Bool {
-	var buffer: Array[U16, 2048] = Array.Zero()
+	let buffer: Array[U16, 2048] = Array.Zero()
 	if Wide(path, buffer.AsPtr(), 2048) <= 0 { return false }
 	if createDir(buffer.AsPtr(), 0) != 0 { return true }
 	let flags = attributes(buffer.AsPtr())
@@ -54,7 +54,7 @@ internal fun MakeDir(path: String) -> Bool {
 }
 
 internal fun DataFolder() -> String {
-	var buffer: Array[U16, 512] = Array.Zero()
+	let buffer: Array[U16, 512] = Array.Zero()
 	if folder(0, 28, 0, 0, buffer.AsPtr()) < 0 { return "" }
 	let base = Utf8(buffer.AsPtr())
 	if base.Len() == 0 { return "" }
@@ -64,7 +64,7 @@ internal fun DataFolder() -> String {
 }
 
 internal fun Exists(path: String) -> Bool {
-	var buffer: Array[U16, 2048] = Array.Zero()
+	let buffer: Array[U16, 2048] = Array.Zero()
 	if Wide(path, buffer.AsPtr(), 2048) <= 0 { return false }
 	attributes(buffer.AsPtr()) != 0xffffffff
 }
@@ -116,8 +116,8 @@ fun Write(path: String, content: String) -> Bool {
 
 internal fun Save(path: String, content: String) -> Bool {
 	let tmp = path + ".tmp"
-	var a: Array[U16, 2048] = Array.Zero()
-	var b: Array[U16, 2048] = Array.Zero()
+	let a: Array[U16, 2048] = Array.Zero()
+	let b: Array[U16, 2048] = Array.Zero()
 	if Wide(tmp, a.AsPtr(), 2048) <= 0 || Wide(path, b.AsPtr(), 2048) <= 0 {
 		return false
 	}

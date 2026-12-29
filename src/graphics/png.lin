@@ -47,7 +47,7 @@ def Image {
 	}
 
 	internal fun Save(self, name: String) -> Bool {
-		var path: Array[U16, 1024] = Array.Zero()
+		let path: Array[U16, 1024] = Array.Zero()
 		if platform.Wide(name, path.AsPtr(), 1024) <= 0 { return false }
 		self.SavePath(path.AsPtr())
 	}
@@ -55,7 +55,7 @@ def Image {
 	internal fun SavePath(self, path: *U16) -> Bool {
 		if self.bitmap == 0 { return false }
 		let png: Array[U32, 4] = [0x1b7cfaf4, 0x473c713f, 0x3761cdbb, 0xafae5f42]
-		var fmt: Array[U32, 4] = [0x6fddc324, 0x4bfe4e03, 0x773d85b1, 0x0fc98d76]
+		let fmt: Array[U32, 4] = [0x6fddc324, 0x4bfe4e03, 0x773d85b1, 0x0fc98d76]
 		var stream: I64 = 0
 		var encoder: I64 = 0
 		var frame: I64 = 0

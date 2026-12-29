@@ -28,7 +28,7 @@ fun Center(x: F64, y: F64, w: F64, h: F64) -> model.Box {
 }
 
 fun N(n: I64) -> String {
-	I64ToString(n)
+	n.ToString()
 }
 
 def Scene {

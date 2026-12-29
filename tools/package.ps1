@@ -1,4 +1,4 @@
-param([string]$Lin = ".lin/bin/lin.exe")
+param([string]$Lin = (just --evaluate lin))
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 

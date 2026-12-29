@@ -79,7 +79,7 @@ fun Frames(dev: gfx.Device, dir: String) -> I64 {
 	var sample = 0
 	for i in 0..lengths.Len() {
 		let s = Sequence(i)
-		Println("scene " + I64ToString(i))
+		Println("scene " + i.ToString())
 		for j in 0..lengths[i] {
 			client.Advance(s, (frame + 1) * 1000 / 30 - frame * 1000 / 30)
 			Cue(s, i, j)
@@ -89,7 +89,7 @@ fun Frames(dev: gfx.Device, dir: String) -> I64 {
 			if left <= 4 {
 				c.Tint(model.Rect(0.0, 0.0, 1600.0, 900.0), 0.0, 0x0b1130, 1.0 - left as F64 / 5.0)
 			}
-			if c.End() < 0 || !img.Save(dir + "/" + I64ToString(frame) + ".png") {
+			if c.End() < 0 || !img.Save(dir + "/" + frame.ToString() + ".png") {
 				return 4
 			}
 			if s.cue > 0 {
@@ -109,6 +109,6 @@ fun Frames(dev: gfx.Device, dir: String) -> I64 {
 		}
 	}
 	if !platform.Save(dir + "/sound.pcm", audio.Build()) { return 5 }
-	Println(I64ToString(frame) + " frames at 30 fps")
+	Println(frame.ToString() + " frames at 30 fps")
 	0
 }

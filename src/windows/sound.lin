@@ -1,7 +1,7 @@
 //! 启动时合成一组短音。缓存保留到异步播放完全停止，不占用外部音频文件。
 @file:Unsafe
 
-import std.alloc
+import core.alloc
 import src.client
 
 @Extern("PlaySoundW", lib: "winmm")

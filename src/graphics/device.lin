@@ -40,14 +40,14 @@ def Device {
 		if s.Len() == 0 { return 0.0 }
 		let format = self.Font(size, weight, LEFT)
 		if format == 0 { return 0.0 }
-		var buf: Array[U16, 512] = Array.Zero()
+		let buf: Array[U16, 512] = Array.Zero()
 		let n = platform.Wide(s, buf.AsPtr(), 512)
 		var layout: I64 = 0
 		let create = Method(self.text, 18) as ffi.CFunc[(I64, *U16, U32, I64, F32, F32, *I64) -> I32]
 		if create.Call(self.text, buf.AsPtr(), n as U32, format, 2048.0 as F32, 128.0 as F32, &layout) < 0 {
 			return 0.0
 		}
-		var metrics: Array[F32, 9] = Array.Zero()
+		let metrics: Array[F32, 9] = Array.Zero()
 		let read = Method(layout, 60) as ffi.CFunc[(I64, *F32) -> I32]
 		_ = read.Call(layout, metrics.AsPtr())
 		Release(layout)
@@ -87,8 +87,8 @@ def Device {
 		if let .Some(found) = self.fonts.Get(key) {
 			return found
 		}
-		var family: Array[U16, 64] = Array.Zero()
-		var locale: Array[U16, 16] = Array.Zero()
+		let family: Array[U16, 64] = Array.Zero()
+		let locale: Array[U16, 16] = Array.Zero()
 		let typeface = if weight >= 2000 {
 			"Consolas"
 		} else if weight >= 1000 {

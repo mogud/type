@@ -121,7 +121,7 @@ def Canvas {
 		if s.Len() == 0 { return }
 		let format = self.dev.Font(size, weight, align)
 		if format == 0 { return }
-		var buf: Array[U16, 512] = Array.Zero()
+		let buf: Array[U16, 512] = Array.Zero()
 		let n = platform.Wide(s, buf.AsPtr(), 512)
 		let area = Bounds(r)
 		let draw = Method(self.rt, 27) as ffi.CFunc[(I64, *U16, U32, I64, *RectF, I64, I32, I32) -> Unit]

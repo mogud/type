@@ -4,7 +4,7 @@
 import src.client
 import src.platform
 import src.course
-import std.alloc
+import core.alloc
 
 @Extern("GetOpenFileNameW", lib: "comdlg32")
 fun pickFile(info: *I64) -> I32
@@ -59,7 +59,7 @@ fun Clipboard(hwnd: I64) -> String {
 fun FileDialog(hwnd: I64) -> String {
 	var info: Array[I64, 19] = Array.Zero()
 	var filter: Array[U16, 96] = Array.Zero()
-	var title: Array[U16, 128] = Array.Zero()
+	let title: Array[U16, 128] = Array.Zero()
 	let n = platform.Wide("UTF-8 文本 (*.txt, *.tsv)|*.txt;*.tsv|所有文件|*.*||", filter.AsPtr(), 96)
 	for i in 0..n as I64 {
 		if filter[i] == 124 {
@@ -101,7 +101,7 @@ fun Dropped(s: ^client.Session, drop: I64) {
 		client.Notice(s, "请先回到首页或自选练习，再拖入文本")
 		return
 	}
-	var path: Array[U16, 2048] = Array.Zero()
+	let path: Array[U16, 2048] = Array.Zero()
 	if dropPath(drop, 0xffffffff, path.AsPtr(), 0) != 1 || dropPath(drop, 0, path.AsPtr(), 2048) == 0 {
 		client.Notice(s, "每次请拖入一个 UTF-8 文本文件")
 		return

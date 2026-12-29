@@ -39,12 +39,12 @@ struct Host {
 unsafe var windowHost: ?^Host = .None
 
 fun CreateGameWindow(instance: I64, name: *U16, title: *U16) -> I64 {
-	var work: Array[I32, 4] = [0, 0, 1440, 900]
+	let work: Array[I32, 4] = [0, 0, 1440, 900]
 	_ = systemParameters(48, 0, work.AsPtr(), 0)
 	let sw = (work[2] - work[0]) as I64
 	let sh = (work[3] - work[1]) as I64
 	let dpi = systemDpi()
-	var frame: Array[I32, 4] = Array.Zero()
+	let frame: Array[I32, 4] = Array.Zero()
 	_ = adjustRect(frame.AsPtr(), STYLE, 0, 0, dpi)
 	let dw = (frame[2] - frame[0]) as I64
 	let dh = (frame[3] - frame[1]) as I64
@@ -59,7 +59,7 @@ fun CreateGameWindow(instance: I64, name: *U16, title: *U16) -> I64 {
 }
 
 fun Loop(hwnd: I64) -> I64 {
-	var procs: Array[U32, 2] = Array.Zero()
+	let procs: Array[U32, 2] = Array.Zero()
 	if consoleProcesses(procs.AsPtr(), 2) == 1 {
 		_ = freeConsole()
 	}
@@ -69,7 +69,7 @@ fun Loop(hwnd: I64) -> I64 {
 		_ = destroyWindow(hwnd)
 		return 3
 	}
-	var msg: Array[I64, 8] = Array.Zero()
+	let msg: Array[I64, 8] = Array.Zero()
 	for true {
 		let result = getMessage(msg.AsPtr(), 0, 0, 0)
 		if result < 0 { return 3 }
@@ -83,8 +83,8 @@ fun Loop(hwnd: I64) -> I64 {
 internal fun Run(dev: gfx.Device, s: ^client.Session, smoke: Bool, soak: I64) -> I64 {
 	_ = setAwareness(-4)
 	let instance = moduleHandle(0)
-	var name: Array[U16, 64] = Array.Zero()
-	var title: Array[U16, 128] = Array.Zero()
+	let name: Array[U16, 64] = Array.Zero()
+	let title: Array[U16, 128] = Array.Zero()
 	_ = platform.Wide("Lin.TypeQuest.Client", name.AsPtr(), 64)
 	_ = platform.Wide("星际打字员   ·   TypeQuest", title.AsPtr(), 128)
 	let handler = ffi.CFunc.Of(WindowProc)
@@ -96,19 +96,19 @@ internal fun Run(dev: gfx.Device, s: ^client.Session, smoke: Bool, soak: I64) ->
 		name: name.AsPtr()
 	}
 	if registerClass(&wc) == 0 {
-		Println("RegisterClassW failed " + I64ToString(lastError() as I64))
+		Println("RegisterClassW failed " + (lastError() as I64).ToString())
 		return 2
 	}
 	let hwnd = CreateGameWindow(instance, name.AsPtr(), title.AsPtr())
 	if hwnd == 0 {
-		Println("CreateWindowExW failed " + I64ToString(lastError() as I64))
+		Println("CreateWindowExW failed " + (lastError() as I64).ToString())
 		return 2
 	}
 	let caption: I32 = 0x00311912
 	let text: I32 = 0x00cef4ff
 	_ = dwmSet(hwnd, 35, &caption, 4)
 	_ = dwmSet(hwnd, 36, &text, 4)
-	var rect: Array[I32, 4] = Array.Zero()
+	let rect: Array[I32, 4] = Array.Zero()
 	_ = clientRect(hwnd, rect.AsPtr())
 	let sounds = NewSounds()
 	defer DisposeSounds(sounds)

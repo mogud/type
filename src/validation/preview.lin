@@ -102,7 +102,7 @@ internal fun Preview(dev: gfx.Device, dir: String, only: String) -> I64 {
 		if c.End() < 0 || !img.Save(dir + "/" + name + ".png") { return 4 }
 		count += 1
 	}
-	Println("Rendered " + I64ToString(count) + " scenes")
+	Println("Rendered " + count.ToString() + " scenes")
 	if count > 0 {
 		0
 	} else {

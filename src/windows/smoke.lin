@@ -22,10 +22,10 @@ fun discardTestDir(path: *U16) -> I32
 fun discardTestFile(path: *U16) -> I32
 
 fun Sandbox() -> String {
-	var path: Array[U16, 1024] = Array.Zero()
+	let path: Array[U16, 1024] = Array.Zero()
 	let n = tempPath(1024, path.AsPtr())
 	if n == 0 || n >= 1024 { return "" }
-	let root = platform.Utf8(path.AsPtr()) + "TypeQuest-星际 🚀-" + I64ToString(time.NowNanos())
+	let root = platform.Utf8(path.AsPtr()) + "TypeQuest-星际 🚀-" + time.NowNanos().ToString()
 	if platform.Wide(root, path.AsPtr(), 1024) == 0 || makeTestDir(path.AsPtr(), 0) == 0 {
 		return ""
 	}
@@ -35,7 +35,7 @@ fun Sandbox() -> String {
 fun CleanSandbox(root: String) {
 	if root == "" { return }
 	let names: List[String] = ["active", "pilot-1.tq", "pilot-2.tq", "pilot-3.tq", "练习 🚀.txt"]
-	var path: Array[U16, 2048] = Array.Zero()
+	let path: Array[U16, 2048] = Array.Zero()
 	for name in names {
 		if platform.Wide(root + "/" + name, path.AsPtr(), 2048) > 0 {
 			_ = discardTestFile(path.AsPtr())
@@ -64,7 +64,7 @@ fun Click(hwnd: I64, h: ^Host, action: I64) -> Bool {
 }
 
 fun SendText(hwnd: I64, text: String) {
-	var buffer: Array[U16, 256] = Array.Zero()
+	let buffer: Array[U16, 256] = Array.Zero()
 	let n = platform.Wide(text, buffer.AsPtr(), 256)
 	for i in 0..n as I64 {
 		_ = WindowProc(hwnd, WM_CHAR, buffer[i] as I64, 0)
@@ -126,7 +126,7 @@ fun CourseTest(hwnd: I64, h: ^Host) -> I64 {
 	if s.profile.rounds != 36 || s.profile.stars != 612 { return 52 }
 	if !Click(hwnd, h, client.FORWARD) || s.page != client.MAP { return 53 }
 	if !Click(hwnd, h, client.BACK) || s.page != client.HOME { return 54 }
-	Println("36 courses, " + I64ToString(count) + " characters: OK")
+	Println("36 courses, " + count.ToString() + " characters: OK")
 	0
 }
 
@@ -236,6 +236,6 @@ fun SmokeTest(hwnd: I64, h: ^Host) -> I64 {
 	if gamesResult != 0 { return gamesResult }
 	let storageResult = StorageTest(hwnd, h, root)
 	if storageResult != 0 { return storageResult }
-	Println("Window, D2D, pause, sound buffers, " + I64ToString(h.frames) + " frames: OK")
+	Println("Window, D2D, pause, sound buffers, " + h.frames.ToString() + " frames: OK")
 	0
 }
